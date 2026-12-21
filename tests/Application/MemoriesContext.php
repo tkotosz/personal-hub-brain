@@ -8,6 +8,7 @@ use App\Application\AddAlias\AddAlias;
 use App\Application\AddAlias\Data\AliasToAdd;
 use App\Application\AddNote\AddNote;
 use App\Application\AddNote\Data\NoteToAdd;
+use App\Application\AddReference\AddReference;
 use App\Application\CreateMemory\CreateMemory;
 use App\Application\CreateMemory\Data\NewMemory;
 use App\Application\DeleteMemory\Data\MemoryToDelete;
@@ -16,12 +17,12 @@ use App\Application\LinkMemories\Data\LinkToMake;
 use App\Application\LinkMemories\LinkMemories;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
+use App\Application\Shared\Data\ReferenceToAdd;
 use App\Application\Shared\Recorder;
 use App\Domain\ChangeLog\RowChange;
 use App\Domain\ChangeLog\Table;
 use App\Domain\Memory\Id;
 use App\Domain\Memory\Maker;
-use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\MemoryStore;
 use App\Domain\Memory\Moment;
 use App\Tests\Support\TestRows;
@@ -37,9 +38,8 @@ use Webmozart\Assert\Assert;
  * Memories a scenario starts with, named by their titles, and what any scenario checks about a
  * memory. Memories are made through CreateMemory, as the owner (or Claude, in its own mind).
  *
- * The references and merges a scenario starts with are recorded as rows here, as the owner,
- * until the use case that makes each is ported (AddReference, MergeMemories): the task porting one
- * switches its `Given` to run it.
+ * The merges a scenario starts with are recorded as rows here, as the owner, until MergeMemories
+ * is ported: the task porting it switches its `Given` to run it.
  */
 final class MemoriesContext implements Context
 {
@@ -160,14 +160,10 @@ final class MemoriesContext implements Context
     #[Given(':title has the reference :address')]
     public function hasTheReference(string $title, string $address): void
     {
-        $memory = $this->named->memory($title);
-        $id = $this->store->nextId();
-        $this->setUp([RowChange::add(Table::References, TestRows::reference($id, $memory, [
-            'address' => $address,
-            'small_copy' => [],
-            'added_at' => Moment::write($this->clock->now()),
-        ]))]);
-        $this->named->name($address, self::ref($memory, $id));
+        $this->named->name($address, $this->done(fn (): mixed => $this->pipelines->run(
+            AddReference::class,
+            new ReferenceToAdd(new By(Maker::Owner), $this->named->ref($title), $address),
+        )));
     }
 
     #[Given(':title is also known as :alias')]
@@ -240,10 +236,5 @@ final class MemoriesContext implements Context
     private function setUp(array $changes): void
     {
         Assert::isInstanceOf($this->recorder->record(new By(Maker::Owner), 'set up', $changes), Id::class);
-    }
-
-    private static function ref(MemoryRef $memory, Id $id): string
-    {
-        return new MemoryRef($memory->mind, $id)->asString();
     }
 }

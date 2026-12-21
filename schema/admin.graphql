@@ -66,6 +66,14 @@ enum BrainLinkStatus {
   PROPOSED
 }
 
+"What a reference can be marked: its record is no longer there, or no longer opens."
+enum BrainReferenceMark {
+  "The record was deleted at its service."
+  GONE
+  "The record is there but no longer opens."
+  BROKEN
+}
+
 """
 One memory with everything it has. Its id is its mind and its UUID, `owner/<uuid>` or
 `claude/<uuid>`. A deleted memory is still read, with `deletedAt`.
@@ -325,6 +333,66 @@ input UnlinkBrainMemoriesInput {
   reason: String
 }
 
+input AddBrainReferenceInput {
+  "The memory the reference is on: `owner/<uuid>` or `claude/<uuid>`, not deleted."
+  memoryId: ID!
+  """
+  Where the data lives: `hub://<service>/<id>` (`hub://activities/123`), `hub://files/<id>`, or a
+  web address. An address belongs to one memory at most, in either mind.
+  """
+  address: String!
+  "What recall needs of the record, a JSON object; `{}` when left out."
+  smallCopy: JSON
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
+input RemoveBrainReferenceInput {
+  "The reference: `owner/<uuid>`, as the memory's references give it. The one its leading service finds the memory by stays."
+  referenceId: ID!
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
+input MarkBrainReferenceInput {
+  "The reference: `owner/<uuid>`, on a memory that is not deleted."
+  referenceId: ID!
+  "Gone (the service deleted the record) or broken (it no longer opens)."
+  mark: BrainReferenceMark!
+  "Since when, in ISO 8601 with its offset (or a day alone); now when left out. A reference marked already keeps its first moment."
+  since: String
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
+input AttachBrainFileInput {
+  "The memory the file is attached to: `owner/<uuid>` or `claude/<uuid>`, not deleted."
+  memoryId: ID!
+  "The file's id in the hub's files service (a UUID); it must be uploaded there already. The memory gets the reference `hub://files/<id>`, which belongs to one memory at most."
+  fileId: ID!
+  """
+  The file's path in the files service: names joined by /, none empty, none `.` or `..`, at most
+  1024 bytes. By convention `brain/<kind>/<memory uuid>/<name>`.
+  """
+  path: String!
+  "The file's name, not empty."
+  name: String!
+  "The file's media type, when known."
+  mediaType: String
+  "The file's size in bytes, not negative, when known."
+  size: Int
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
 type Query {
   "One memory with everything it has, deleted or not; null when there is none."
   brainMemory(id: ID!): BrainMemory
@@ -360,4 +428,22 @@ type Mutation {
   linkBrainMemories(input: LinkBrainMemoriesInput!): BrainMemoryPayload!
   "Removes a link, as one action to undo it by; both memories stay. The payload's memory is the one it went from."
   unlinkBrainMemories(input: UnlinkBrainMemoriesInput!): BrainMemoryPayload!
+  "Adds a reference to a memory: one action of whoever asks; the payload gives the memory."
+  addBrainReference(input: AddBrainReferenceInput!): BrainMemoryPayload!
+  """
+  Removes a reference; undoing the action brings it back. The one its leading service finds the
+  memory by (an activity's `hub://activities/<id>`) stays. The payload gives the memory it was on.
+  """
+  removeBrainReference(input: RemoveBrainReferenceInput!): BrainMemoryPayload!
+  """
+  Marks a reference gone or broken since a moment; a reference marked already keeps its first
+  moment. The memory is kept. The payload gives the memory the reference is on.
+  """
+  markBrainReference(input: MarkBrainReferenceInput!): BrainMemoryPayload!
+  """
+  Attaches a file of the hub's files service, uploaded there already, to a memory: the memory gets
+  the reference `hub://files/<fileId>` with the file's path, name, media type and size. The brain
+  does not call the files service. One action; the payload gives the memory.
+  """
+  attachBrainFile(input: AttachBrainFileInput!): BrainMemoryPayload!
 }

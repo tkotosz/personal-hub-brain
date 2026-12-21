@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Tests\Application\AddAliasContext;
 use App\Tests\Application\AddNoteContext;
+use App\Tests\Application\AddReferenceContext;
+use App\Tests\Application\AttachFileContext;
 use App\Tests\Application\ChangeLogContext;
 use App\Tests\Application\ChangeMemoryContext;
 use App\Tests\Application\ChangeNoteContext;
@@ -11,10 +13,12 @@ use App\Tests\Application\CreateMemoryContext;
 use App\Tests\Application\DeleteMemoryContext;
 use App\Tests\Application\GetMemoryContext;
 use App\Tests\Application\LinkMemoriesContext;
+use App\Tests\Application\MarkReferenceContext;
 use App\Tests\Application\MemoriesContext;
 use App\Tests\Application\RefusalsContext;
 use App\Tests\Application\RemoveAliasContext;
 use App\Tests\Application\RemoveNoteContext;
+use App\Tests\Application\RemoveReferenceContext;
 use App\Tests\Application\RestoreMemoryContext;
 use App\Tests\Application\UnlinkMemoriesContext;
 use App\Tests\TestContainer;
@@ -50,6 +54,10 @@ return new Config()->withProfile(
             ChangeMemoryContext::class,
             DeleteMemoryContext::class,
             RestoreMemoryContext::class,
+            AddReferenceContext::class,
+            RemoveReferenceContext::class,
+            MarkReferenceContext::class,
+            AttachFileContext::class,
         ),
     ),
 );
