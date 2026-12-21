@@ -164,42 +164,8 @@ final readonly class PostgresMemoryStore implements MemoryStore
     public function record(Action $action, array $changes): ?ChangedMeanwhile
     {
         try {
-            $this->pdo->beginTransaction();
-            $this->pdo->prepare("SELECT set_config('brain.action_id', ?, true)")->execute([$action->id->asString()]);
-            $changed = [];
-            foreach ($changes as $change) {
-                $current = $this->row($change->key->table, $change->key->mind, $change->key->id, forUpdate: true);
-                if (!$change->expects($current)) {
-                    $changed[] = $change->key;
-                }
-            }
-            if ($changed !== []) {
-                $this->pdo->rollBack();
-
-                return new ChangedMeanwhile($changed);
-            }
-            $this->pdo->prepare(
-                'INSERT INTO actions (id, actor, reason, context, at, undoes) VALUES (?::uuid, ?, ?, ?, ?, ?::uuid)',
-            )->execute([
-                $action->id->asString(),
-                $action->actor->value,
-                $action->reason,
-                $action->context,
-                Moment::write($action->at),
-                $action->undoes?->asString(),
-            ]);
-            foreach ($changes as $position => $change) {
-                $this->write($change);
-                $this->log($action->id, $position, $change);
-            }
-            $this->announce($action, $changes);
-            $this->pdo->commit();
-
-            return null;
+            return $this->transaction(fn (): ?ChangedMeanwhile => $this->recordIn($action, $changes));
         } catch (Throwable $e) {
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
             throw new RuntimeException(
                 "The action \"{$action->reason}\" could not be recorded: {$e->getMessage()}",
                 previous: $e,
@@ -207,38 +173,106 @@ final readonly class PostgresMemoryStore implements MemoryStore
         }
     }
 
+    /**
+     * Rows checked, written and logged, and what they announce recorded, in the open transaction.
+     *
+     * @param non-empty-list<RowChange> $changes
+     */
+    private function recordIn(Action $action, array $changes): ?ChangedMeanwhile
+    {
+        $this->pdo->prepare("SELECT set_config('brain.action_id', ?, true)")->execute([$action->id->asString()]);
+        $changed = [];
+        foreach ($changes as $change) {
+            $current = $this->row($change->key->table, $change->key->mind, $change->key->id, forUpdate: true);
+            if (!$change->expects($current)) {
+                $changed[] = $change->key;
+            }
+        }
+        if ($changed !== []) {
+            return new ChangedMeanwhile($changed);
+        }
+        $this->pdo->prepare(
+            'INSERT INTO actions (id, actor, reason, context, at, undoes) VALUES (?::uuid, ?, ?, ?, ?, ?::uuid)',
+        )->execute([
+            $action->id->asString(),
+            $action->actor->value,
+            $action->reason,
+            $action->context,
+            Moment::write($action->at),
+            $action->undoes?->asString(),
+        ]);
+        foreach ($changes as $position => $change) {
+            $this->write($change);
+            $this->log($action->id, $position, $change);
+        }
+        $this->announce($action, $changes);
+
+        return null;
+    }
+
     public function resendSearchDocuments(string $reindexId): int
     {
         try {
-            $this->pdo->beginTransaction();
-            $count = 0;
-            $after = '00000000-0000-0000-0000-000000000000';
-            do {
-                $rows = $this->rows->read(
-                    Table::Memories,
-                    'mind = ? AND deleted_at IS NULL AND id > ?::uuid ORDER BY id LIMIT ' . self::REINDEX_PAGE,
-                    [Mind::Owner->value, $after],
-                );
-                foreach ($rows as $row) {
-                    $memory = PostgresRows::made(Memory::fromRow($row));
-                    $this->announced(Announcements::searchDocumentUpdated(
-                        $memory,
-                        $this->notesOf($memory->ref),
-                        $this->aliasesOf($memory->ref),
-                    ));
-                    $after = $memory->ref->id->asString();
-                    ++$count;
-                }
-            } while (count($rows) === self::REINDEX_PAGE);
-            $this->announced(Announcements::reindexCompleted($reindexId, $count));
-            $this->pdo->commit();
-
-            return $count;
+            return $this->transaction(fn (): int => $this->resendIn($reindexId));
         } catch (Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            throw new RuntimeException("The search documents could not be announced: {$e->getMessage()}", previous: $e);
+        }
+    }
+
+    /** Every owner memory not deleted announced, a page at a time, then the reindex completed, in the open transaction. */
+    private function resendIn(string $reindexId): int
+    {
+        $count = 0;
+        $after = '00000000-0000-0000-0000-000000000000';
+        do {
+            $rows = $this->rows->read(
+                Table::Memories,
+                'mind = ? AND deleted_at IS NULL AND id > ?::uuid ORDER BY id LIMIT ' . self::REINDEX_PAGE,
+                [Mind::Owner->value, $after],
+            );
+            foreach ($rows as $row) {
+                $memory = PostgresRows::made(Memory::fromRow($row));
+                $this->announced(Announcements::searchDocumentUpdated(
+                    $memory,
+                    $this->notesOf($memory->ref),
+                    $this->aliasesOf($memory->ref),
+                ));
+                $after = $memory->ref->id->asString();
+                ++$count;
+            }
+        } while (count($rows) === self::REINDEX_PAGE);
+        $this->announced(Announcements::reindexCompleted($reindexId, $count));
+
+        return $count;
+    }
+
+    /**
+     * The work in a transaction: its own, or the one already open (the event handler's, which the
+     * deduplication opened), which then commits or rolls back with everything else it holds.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     * @throws Throwable what the work throws, after its own transaction is rolled back
+     */
+    private function transaction(callable $work): mixed
+    {
+        $own = !$this->pdo->inTransaction();
+        if ($own) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $result = $work();
+            if ($own) {
+                $this->pdo->commit();
+            }
+
+            return $result;
+        } catch (Throwable $e) {
+            if ($own) {
                 $this->pdo->rollBack();
             }
-            throw new RuntimeException("The search documents could not be announced: {$e->getMessage()}", previous: $e);
+            throw $e;
         }
     }
 
