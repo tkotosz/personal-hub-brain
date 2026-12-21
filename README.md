@@ -25,9 +25,133 @@ who made it and why. It meets the platform's service contract (personal-hub
 - **Migrations** (`migrations/*.sql`, `Turnout\Database\Migrations`) in the `-migrate`
   container, which also declares the service's queue.
 
-So far: `createBrainMemory` makes a memory (tool `brain_create_memory`), `brainMemory(id)` reads
-one with everything it has (tool `brain_get_memory`). A memory's id is its mind and its UUID,
-`owner/<uuid>` or `claude/<uuid>`. It publishes and consumes no events yet.
+The brain reads and searches memories, creates, changes, deletes and restores them, keeps their
+notes, aliases, references and links, attaches files of the hub's files service, merges memories
+and undoes any change. Each change is one action in the change log. The brain announces every
+change it makes as an event, and sends the owner's memories to search. Claude uses the same
+operations as tools.
+
+## The admin API
+
+The admin API is at `/graphql/admin`. A memory's id is its mind and its UUID: `owner/<uuid>` for
+the owner's memory, `claude/<uuid>` for Claude's. Notes, references, aliases and links have ids
+of the same form. The owner's mind holds the owner's life; Claude's mind holds Claude's know-how
+about working with the owner.
+
+Reading:
+
+- `brainMemory(id)`: one memory with everything it has, deleted or not; null when there is none.
+- `brainSearch(words, …)`: memories found by words, in any language, accents optional. The owner's
+  mind unless `mind` says otherwise; deleted ones only when asked; narrowed to a kind and to a
+  time. Best first, 1 to 50 at a time.
+- `brainActions(first, after)`: the change log, newest first, a page at a time.
+
+Memories:
+
+- `createBrainMemory`: makes a memory with a kind, a title and an origin. `happenedFrom` and
+  `happenedTo` take a day alone or a moment with its offset.
+- `changeBrainMemory`: changes fields. A field left out stays; given as null it is emptied. The
+  kind never changes. A field the memory's leading service fills (an activity's title, time and
+  place) is refused.
+- `deleteBrainMemory`: keeps the memory with everything it had. It can be restored.
+- `restoreBrainMemory`: brings a deleted memory back. A memory merged into another is unmerged
+  instead.
+
+Notes, aliases, links, references and files:
+
+- `addBrainNote`, `changeBrainNote`, `removeBrainNote`: a note is written down about a memory.
+  Changing a note keeps who wrote it and when.
+- `addBrainAlias`, `removeBrainAlias`: another name a memory is found by. A memory has each name
+  once, whatever the letters' case.
+- `linkBrainMemories`, `unlinkBrainMemories`: a link of one type, in either mind. `merged_into` is
+  only made by a merge. Unlinking keeps both memories.
+- `addBrainReference`, `removeBrainReference`: where a memory's data lives, as `hub://<service>/<id>`
+  (`hub://activities/123`), `hub://files/<id>` or a web address. An address belongs to one memory
+  at most.
+- `markBrainReference`: marks a reference gone or broken since a moment. The memory is kept.
+- `attachBrainFile`: attaches a file already uploaded to the files service. The memory gets
+  `hub://files/<id>`. The brain does not call the files service.
+
+History and merging:
+
+- `undoBrainAction`: takes an action back as a whole, or not at all. It is refused when later
+  actions changed the same rows; undo those first, newest first. The undo is an action of its own.
+- `mergeBrainMemories`: merges a memory into another of the same kind and mind. Its notes,
+  references, aliases and links move to the memory kept, which fills only the fields it lacks. The
+  memory merged is deleted and leads to the memory kept. `preview` says what would happen and
+  changes nothing.
+- `unmergeBrainMemories`: takes a merge back when undoing it is refused.
+
+Payloads: a change answers `memory` (as it is now; null when refused), `actionId` (the change
+recorded, to undo it by; null when nothing needed to change or it was refused) and `userErrors`
+(`path`, `code`, `message`; the refusals). Undo answers `actionId` and `undone`. A merge answers
+`summary`, what it moves or drops.
+
+Every change is one action of whoever asked, with a `reason` and a `context` (where it was
+made). Who asked comes from the caller the gateways name, never from the input; until the
+gateways forward the calling client, every change through the API is the owner's. The action is
+in the change log and can be undone.
+
+## Tools for Claude
+
+The tool file `mcp-tools/admin.graphql` is served at `/mcp-tools/admin.graphql`. Each tool is one
+admin operation, named `brain_…`:
+
+- `brain_get_memory`: reads one memory with its notes, references, aliases and links.
+- `brain_create_memory`: makes a memory of something deliberately.
+- `brain_search`: finds memories by words, best first.
+- `brain_recent_actions`: lists the latest actions, to undo one by its id.
+- `brain_change_memory`: changes fields of a memory.
+- `brain_delete_memory`: deletes a memory; it is kept and can be restored.
+- `brain_restore_memory`: brings a deleted memory back.
+- `brain_undo_action`: takes an action back.
+- `brain_add_note`, `brain_change_note`, `brain_remove_note`: notes on a memory.
+- `brain_add_alias`, `brain_remove_alias`: other names of a memory.
+- `brain_link_memories`, `brain_unlink_memories`: links between memories.
+- `brain_add_reference`, `brain_remove_reference`, `brain_mark_reference`: references to where data
+  lives, and their gone or broken marks.
+- `brain_attach_file`: attaches a file of the files service.
+- `brain_merge_memories`, `brain_unmerge_memories`: merges and their takebacks.
+
+`tests/Ports/Http/Operations/McpToolsTest.php` checks the file against the schema: each operation
+is one `brain_` tool with a description, and every query and mutation field of the schema is used
+by a tool. A field without a tool fails the test; add the tool in the same change.
+
+## Events
+
+The brain announces its events as personal-hub's `contract/events.md` describes, and sends search
+documents as `contract/search.md` describes. The labels in `compose.yaml` list the events it
+publishes and consumes.
+
+Memory events: for each memory an action touched, in both minds, one event. The subject is the
+memory's id. A touched memory is one a change touched: the memory itself, the memory a note,
+reference or alias is on, or either end of a link. A merge touches both memories.
+
+- `brain.memory.created`, `brain.memory.changed`, `brain.memory.deleted`,
+  `brain.memory.restored`, `brain.memory.merged`.
+- The data is `id`, `mind`, `kind`, `actionId` and `madeBy` (`owner`, `claude`, `automations` or
+  `system`: whoever made the change, so an automation can skip its own). A merged
+  memory's event also gives `intoId`, the memory it went into.
+
+Search documents: only the owner's memories, and only those, go to the search service.
+Claude's memories never do.
+
+- `brain.searchDocument.updated` carries the whole document after each change. A memory's
+  document is sent again whenever the memory changes, and when it is restored.
+- `brain.searchDocument.deleted` carries `{ type, id }` when the memory is deleted, so it is no
+  longer found.
+- A document holds `type` (`memory`), `id`, `title` (cut to 300 characters), `text` (the notes'
+  text, oldest first, cut to 20 000 characters), `link` (`/brain/memories/<id>`), `date` (when the
+  memory happened, in UTC, when it has one) and `keywords` (its kind and its aliases).
+- A document leaves out the evidence, the properties and the references.
+
+Reindex: the brain consumes `search.reindex.requested` (`{ reindexId, services }`). When the list
+is `null` or names `brain`, the worker sends a `brain.searchDocument.updated` for every owner
+memory that is not deleted. Then it sends `brain.searchReindex.completed` with `{ reindexId, count }`,
+where `count` is the number of documents sent. A request for other services is left alone, and a
+malformed one is logged and left alone.
+
+The worker sends its events at most 200 a second, reindex pages included.
 
 ## Running it
 
@@ -35,7 +159,7 @@ personal-hub runs beside it (`../personal-hub`, `make up` there):
 
 ```sh
 make up        # .env.docker with its database and broker user (bin/add-service), build, start, compose the schemas
-make test      # Behat and PHPUnit in a container (the contract tests on the service's own database)
+make test      # Behat and PHPUnit in a container, on a throwaway PostgreSQL of their own
 make lint      # PHPStan (level max, the layers) and PHPCS
 make down
 ```
