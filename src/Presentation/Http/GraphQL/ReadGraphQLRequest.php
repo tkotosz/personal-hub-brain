@@ -9,7 +9,8 @@ use Turnout\Http\Routing\Matched;
 
 /**
  * The GraphQL request read from the JSON body: `query`, and `variables` and `operationName` when
- * sent. Read here, not with `MapRequest`: the variables are any JSON, which the framework's strict
+ * sent, and the client from the `x-hub-client` header. Read here, not with `MapRequest`: the
+ * variables are any JSON, which the framework's strict
  * input mapping refuses.
  */
 final readonly class ReadGraphQLRequest
@@ -32,6 +33,7 @@ final readonly class ReadGraphQLRequest
             $body['query'],
             is_array($variables) ? self::named($variables) : null,
             is_string($operationName) ? $operationName : null,
+            Client::named($matched->request->getHeaderLine('x-hub-client')),
         );
     }
 

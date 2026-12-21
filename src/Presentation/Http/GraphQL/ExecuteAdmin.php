@@ -18,7 +18,12 @@ final readonly class ExecuteAdmin
     {
         return $this->respond->json(
             200,
-            $this->admin->subgraph()->execute($request->query, $request->variables, $request->operationName),
+            $this->admin->subgraph()->execute(
+                $request->query,
+                $request->variables,
+                $request->operationName,
+                $request->client ?? Client::named(null),
+            ),
         );
     }
 }

@@ -14,6 +14,7 @@ use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\Memory\InvalidValue;
 use App\Presentation\Http\GraphQL\Arguments;
 use App\Presentation\Http\GraphQL\Caller;
+use App\Presentation\Http\GraphQL\Client;
 use App\Presentation\Http\GraphQL\Shapes;
 use App\Presentation\Http\GraphQL\UserErrors;
 use RuntimeException;
@@ -51,7 +52,7 @@ final readonly class ChangeBrainMemoryMutation
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
-    public function __invoke(array $args): array
+    public function __invoke(array $args, Client $client): array
     {
         $input = Arguments::input($args);
         $fields = [];
@@ -61,7 +62,7 @@ final readonly class ChangeBrainMemoryMutation
             }
         }
         $recorded = $this->pipelines->run(ChangeMemory::class, new MemoryChanges(
-            $this->caller->by(Arguments::string($input, 'context'), Arguments::string($input, 'reason')),
+            $this->caller->by($client, Arguments::string($input, 'context'), Arguments::string($input, 'reason')),
             Arguments::string($input, 'memoryId') ?? '',
             $fields,
         ));

@@ -45,10 +45,18 @@ final class GraphQLPort
         return substr($ref, strlen('owner/'));
     }
 
-    /** @param array<string, mixed> $variables */
-    public static function query(string $query, array $variables = []): ServerRequestInterface
+    /**
+     * @param array<string, mixed> $variables
+     * @param array<string, string> $headers
+     */
+    public static function query(string $query, array $variables = [], array $headers = []): ServerRequestInterface
     {
-        return Requests::json('/graphql/admin', ['query' => $query, 'variables' => $variables]);
+        $request = Requests::json('/graphql/admin', ['query' => $query, 'variables' => $variables]);
+        foreach ($headers as $name => $value) {
+            $request = $request->withHeader($name, $value);
+        }
+
+        return $request;
     }
 
     /** @param array<class-string, StandIn> $standIns */
