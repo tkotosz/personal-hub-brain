@@ -48,3 +48,265 @@ mutation BrainCreateMemory(
     userErrors { path code message }
   }
 }
+
+query BrainSearch(
+  $words: String!,
+  $mind: BrainSearchMind,
+  $kind: BrainKind,
+  $happenedFrom: DateTime,
+  $happenedTo: DateTime,
+  $deleted: Boolean,
+  $first: Int
+)
+@mcpTool(name: "brain_search", description: "Finds memories by words: in their title, their aliases, their notes and their evidence; any language, accents optional, other word forms and words inside longer ones too; best first. Finds by words only, not by meaning. words is what to look for. mind: OWNER (the default), CLAUDE (Claude's own know-how) or BOTH. kind narrows to one kind (note, place, context, topic, activity, mail, person, contract, organization). happenedFrom and happenedTo (ISO 8601, either may be left out) keep the memories that happened in that span. deleted true includes deleted memories. first is how many hits: 20 by default, 50 at most. Answers the total and the hits, each with its memory (id, kind, title, happenedFrom, deleted) and matchedIn (where the words matched: title, an alias, a note, its evidence, or a near spelling). Read one hit with brain_get_memory.") {
+  brainSearch(
+    words: $words,
+    mind: $mind,
+    kind: $kind,
+    happenedFrom: $happenedFrom,
+    happenedTo: $happenedTo,
+    deleted: $deleted,
+    first: $first
+  ) {
+    total
+    hits {
+      matchedIn
+      memory { id kind title happenedFrom deleted }
+    }
+  }
+}
+
+query BrainRecentActions($first: Int, $after: String)
+@mcpTool(name: "brain_recent_actions", description: "Lists the latest changes to the brain, newest first, a page at a time: each action's id (the actionId to take it back with brain_undo_action), who made it, why, where, when, how many rows it changed, and which action it undid or was undone by. first is how many: 20 by default, 100 at most. For the next page, pass the previous answer's endCursor as after. Use it to find an action to undo, or to see what changed recently.") {
+  brainActions(first: $first, after: $after) {
+    totalCount
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      id madeBy reason context at undoes undoneBy changedRows
+    }
+  }
+}
+
+mutation BrainChangeMemory(
+  $memoryId: ID!,
+  $title: String,
+  $why: String,
+  $appliesWhen: String,
+  $origin: String,
+  $originMemoryId: ID,
+  $evidence: String,
+  $happenedFrom: String,
+  $happenedTo: String,
+  $happenedInId: ID,
+  $happenedShape: JSON,
+  $recordedInId: ID,
+  $recordedShape: JSON,
+  $properties: JSON,
+  $context: String,
+  $reason: String
+)
+@mcpTool(name: "brain_change_memory", description: "Changes fields of a memory: title, why, appliesWhen, origin, originMemoryId, evidence, happenedFrom, happenedTo, happenedInId, happenedShape (GeoJSON), recordedInId, recordedShape, properties (a JSON object that replaces all the memory's properties). A field left out stays as it is; null empties it where it may be empty. The kind never changes. memoryId is `owner/<uuid>` or `claude/<uuid>`, not deleted. A field the memory's leading service fills is refused: an activity's title, time and place follow the activities service, so rename it there (`hub://activities/<id>`) or add an alias with brain_add_alias. Times are ISO 8601 (a day alone, or with a time and offset). Answers the memory as it is now and the actionId to undo it by; userErrors explain a refusal.") {
+  changeBrainMemory(input: {
+    memoryId: $memoryId, title: $title, why: $why, appliesWhen: $appliesWhen, origin: $origin,
+    originMemoryId: $originMemoryId, evidence: $evidence, happenedFrom: $happenedFrom,
+    happenedTo: $happenedTo, happenedInId: $happenedInId, happenedShape: $happenedShape,
+    recordedInId: $recordedInId, recordedShape: $recordedShape, properties: $properties,
+    context: $context, reason: $reason
+  }) {
+    memory { id mind kind title why appliesWhen origin happenedFrom happenedTo happenedIn { id title } properties }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainDeleteMemory($memoryId: ID!, $context: String, $reason: String)
+@mcpTool(name: "brain_delete_memory", description: "Deletes a memory. It is kept, marked deleted, with everything it had: brain_restore_memory or brain_undo_action brings it back. Check with the owner before deleting a memory they may still want. Give context (where you are working: \"claude.ai\", \"Claude Code on the server\") and a reason; both are kept with the change. Answers the memory and the actionId to undo it by; userErrors explain a refusal.") {
+  deleteBrainMemory(input: { memoryId: $memoryId, context: $context, reason: $reason }) {
+    memory { id mind kind title deletedAt }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainRestoreMemory($memoryId: ID!, $context: String, $reason: String)
+@mcpTool(name: "brain_restore_memory", description: "Brings a deleted memory back with everything it had. A memory merged into another is not restored this way: it is unmerged with brain_unmerge_memories. memoryId is `owner/<uuid>` or `claude/<uuid>`. Give context (where you are working) and a reason; both are kept with the change. Answers the memory and the actionId to undo it by; userErrors explain a refusal.") {
+  restoreBrainMemory(input: { memoryId: $memoryId, context: $context, reason: $reason }) {
+    memory { id mind kind title deletedAt }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainUndoAction($actionId: ID!, $context: String, $reason: String)
+@mcpTool(name: "brain_undo_action", description: "Takes an action back as a whole, or not at all. actionId is the one a change's answer gave, or brain_recent_actions lists. Refused when later actions changed the same things: undo those first, newest first. Undoing the undo brings the action back. Without a reason, the undo reads as `undo: <the action's reason>`. Answers the action taken back, as it is now, and the actionId of this undo (undo that one to bring the action back); userErrors explain a refusal.") {
+  undoBrainAction(input: { actionId: $actionId, context: $context, reason: $reason }) {
+    actionId
+    undone { id madeBy reason context at changedRows undoes undoneBy }
+    userErrors { path code message }
+  }
+}
+
+mutation BrainAddNote($memoryId: ID!, $text: String!, $context: String, $reason: String)
+@mcpTool(name: "brain_add_note", description: "Adds a note to a memory: something written down about it, such as what the owner said or what you learned. text is not empty. Give context (where you are working: \"claude.ai\", \"Claude Code on the server\") and a reason; both are kept with the change. Answers the memory with its notes, and the actionId to undo it by; userErrors explain a refusal.") {
+  addBrainNote(input: { memoryId: $memoryId, text: $text, context: $context, reason: $reason }) {
+    memory { id mind kind title notes { id text madeBy writtenAt } }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainChangeNote($noteId: ID!, $text: String!, $context: String, $reason: String)
+@mcpTool(name: "brain_change_note", description: "Rewrites a note: text is the note as it should read. Its id is in the memory's notes, from brain_get_memory. Who wrote the note and when stay; the same text records nothing. Give context (where you are working) and a reason; both are kept with the change. Answers the memory the note belongs to, with its notes, and the actionId to undo it by; userErrors explain a refusal.") {
+  changeBrainNote(input: { noteId: $noteId, text: $text, context: $context, reason: $reason }) {
+    memory { id mind kind title notes { id text madeBy writtenAt } }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainRemoveNote($noteId: ID!, $context: String, $reason: String)
+@mcpTool(name: "brain_remove_note", description: "Removes a note from its memory. Its id is in the memory's notes, from brain_get_memory. Undoing the action brings the note back. Give context (where you are working) and a reason; both are kept with the change. Answers the memory the note belonged to, with its notes, and the actionId to undo it by; userErrors explain a refusal.") {
+  removeBrainNote(input: { noteId: $noteId, context: $context, reason: $reason }) {
+    memory { id mind kind title notes { id text madeBy writtenAt } }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainAddAlias($memoryId: ID!, $alias: String!, $context: String, $reason: String)
+@mcpTool(name: "brain_add_alias", description: "Gives a memory another name it is found and shown by. A memory has each name once, whatever the letters' case; at most 200 characters. For an activity whose title follows the activities service, add an alias rather than trying to rename it here. Give context (where you are working) and a reason; both are kept with the change. Answers the memory with its aliases, and the actionId to undo it by; userErrors explain a refusal.") {
+  addBrainAlias(input: { memoryId: $memoryId, alias: $alias, context: $context, reason: $reason }) {
+    memory { id mind kind title aliases { id name madeBy } }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainRemoveAlias($aliasId: ID!, $context: String, $reason: String)
+@mcpTool(name: "brain_remove_alias", description: "Removes an alias from its memory. Its id is in the memory's aliases, from brain_get_memory. Give context (where you are working) and a reason; both are kept with the change. Answers the memory the alias was on, with its aliases, and the actionId to undo it by; userErrors explain a refusal.") {
+  removeBrainAlias(input: { aliasId: $aliasId, context: $context, reason: $reason }) {
+    memory { id mind kind title aliases { id name madeBy } }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainLinkMemories(
+  $fromId: ID!,
+  $toId: ID!,
+  $type: BrainLinkType!,
+  $status: BrainLinkStatus = CONFIRMED,
+  $context: String,
+  $reason: String
+)
+@mcpTool(name: "brain_link_memories", description: "Links one memory to another: fromId is the memory the link goes from, toId the one it goes to (either mind; not deleted; not the same memory). type is RELATED (connected, the same both ways: made once), PART_OF (a part of the other), REPLACED_BY (the other is its next version), CAME_FROM, ABOUT (a note about a topic), or WITH (a contract with its organization). MERGED_INTO is made only by a merge, never here. status is CONFIRMED (the default) or PROPOSED, a link waiting to be kept or removed. Give context (where you are working) and a reason; both are kept with the change. Answers the memory the link goes from, with its links, and the actionId to undo it by; userErrors explain a refusal.") {
+  linkBrainMemories(input: {
+    fromId: $fromId, toId: $toId, type: $type, status: $status, context: $context, reason: $reason
+  }) {
+    memory { id mind kind title links { id type status outgoing other { id kind title deleted } madeBy madeAt } }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainUnlinkMemories($linkId: ID!, $context: String, $reason: String)
+@mcpTool(name: "brain_unlink_memories", description: "Removes a link. Its id is in the memory's links, from brain_get_memory. Both memories stay. Give context (where you are working) and a reason; both are kept with the change. Answers the memory the link went from, with its links, and the actionId to undo it by; userErrors explain a refusal.") {
+  unlinkBrainMemories(input: { linkId: $linkId, context: $context, reason: $reason }) {
+    memory { id mind kind title links { id type status outgoing other { id kind title deleted } madeBy madeAt } }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainAddReference(
+  $memoryId: ID!,
+  $address: String!,
+  $smallCopy: JSON,
+  $context: String,
+  $reason: String
+)
+@mcpTool(name: "brain_add_reference", description: "Adds a reference to a memory: an address where its data lives. address is `hub://<service>/<id>` (for example `hub://activities/123`), `hub://files/<id>`, or a web address; one address belongs to one memory at most, in either mind. smallCopy is a JSON object of what recall needs of the record, such as a title or a date; left out, it is {}. Give context (where you are working) and a reason; both are kept with the change. Answers the memory with its references, and the actionId to undo it by; userErrors explain a refusal.") {
+  addBrainReference(input: {
+    memoryId: $memoryId, address: $address, smallCopy: $smallCopy, context: $context, reason: $reason
+  }) {
+    memory { id mind kind title references { id address smallCopy goneAt brokenAt madeBy addedAt } }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainRemoveReference($referenceId: ID!, $context: String, $reason: String)
+@mcpTool(name: "brain_remove_reference", description: "Removes a reference. Its id is in the memory's references, from brain_get_memory. Undoing the action brings it back. The reference by which a memory's leading service finds it (an activity's `hub://activities/<id>`) stays. Give context (where you are working) and a reason; both are kept with the change. Answers the memory the reference was on, with its references, and the actionId to undo it by; userErrors explain a refusal.") {
+  removeBrainReference(input: { referenceId: $referenceId, context: $context, reason: $reason }) {
+    memory { id mind kind title references { id address smallCopy goneAt brokenAt madeBy addedAt } }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainMarkReference(
+  $referenceId: ID!,
+  $mark: BrainReferenceMark!,
+  $since: String,
+  $context: String,
+  $reason: String
+)
+@mcpTool(name: "brain_mark_reference", description: "Marks a reference as gone (the service deleted the record) or broken (the record no longer opens), since a moment: since is ISO 8601 with its offset, or a day alone; now when left out. A reference marked already keeps its first moment. The memory is kept. Use it when a check finds the record missing or not opening. Give context (where you are working) and a reason; both are kept with the change. Answers the memory the reference is on, with its references, and the actionId to undo it by; userErrors explain a refusal.") {
+  markBrainReference(input: {
+    referenceId: $referenceId, mark: $mark, since: $since, context: $context, reason: $reason
+  }) {
+    memory { id mind kind title references { id address smallCopy goneAt brokenAt madeBy addedAt } }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainAttachFile(
+  $memoryId: ID!,
+  $fileId: ID!,
+  $path: String!,
+  $name: String!,
+  $mediaType: String,
+  $size: Int,
+  $context: String,
+  $reason: String
+)
+@mcpTool(name: "brain_attach_file", description: "Attaches a file of the hub's files service to a memory. The file must be in the files service already: Claude uploads it there with files_upload_url, or it was moved there; fileId is its id (a UUID). By convention path is `brain/<kind>/<memory uuid>/<name>`: names joined by /, none empty, none `.` or `..`, at most 1024 bytes. name is the file's name; mediaType and size (bytes) are given when known. The memory gets the reference `hub://files/<fileId>` with those values; the brain does not call the files service. Give context (where you are working) and a reason; both are kept with the change. Answers the memory with its references, and the actionId to undo it by; userErrors explain a refusal.") {
+  attachBrainFile(input: {
+    memoryId: $memoryId, fileId: $fileId, path: $path, name: $name, mediaType: $mediaType,
+    size: $size, context: $context, reason: $reason
+  }) {
+    memory { id mind kind title references { id address smallCopy goneAt brokenAt madeBy addedAt } }
+    actionId
+    userErrors { path code message }
+  }
+}
+
+mutation BrainMergeMemories(
+  $memoryId: ID!,
+  $intoId: ID!,
+  $preview: Boolean,
+  $context: String,
+  $reason: String
+)
+@mcpTool(name: "brain_merge_memories", description: "Merges a memory into another that is the same thing (a duplicate). memoryId is the one merged away: it is deleted and leads to intoId, the one kept. The notes, references, aliases and links of the memory merged away move to the memory kept, which keeps its own fields and fills only those it lacks. Of two activities, intoId must be the one the activities service leads; two it leads are refused. Always preview first: preview true only says what would happen and changes nothing. Show the owner what the preview says before merging for real. The summary gives how many notes, references, aliases and links move, which fields are filled and what is dropped instead of moved. The merge is one action: brain_undo_action takes it back while nothing changed since, otherwise brain_unmerge_memories. Give context (where you are working) and a reason; both are kept with the change. Answers the memory kept, its summary and the actionId to undo the merge by (none for a preview); userErrors explain a refusal.") {
+  mergeBrainMemories(input: {
+    memoryId: $memoryId, intoId: $intoId, preview: $preview, context: $context, reason: $reason
+  }) {
+    memory { id mind kind title notes { id text madeBy writtenAt } }
+    actionId
+    summary {
+      movedNotes movedReferences movedAliases movedLinks pointingAtKept filled dropped
+    }
+    userErrors { path code message }
+  }
+}
+
+mutation BrainUnmergeMemories($actionId: ID!, $context: String, $reason: String)
+@mcpTool(name: "brain_unmerge_memories", description: "Takes a merge back when brain_undo_action refuses it, because something changed since. actionId is the merge's action id (brain_merge_memories gave it; brain_recent_actions lists it). The memory merged away comes back with what the merge moved from it, while it is still on the memory kept; what arrived on the memory kept after the merge stays there. Give context (where you are working) and a reason; both are kept with the change. Answers the memory brought back, and the actionId of this unmerge; userErrors explain a refusal.") {
+  unmergeBrainMemories(input: { actionId: $actionId, context: $context, reason: $reason }) {
+    memory { id mind kind title deletedAt }
+    actionId
+    userErrors { path code message }
+  }
+}
