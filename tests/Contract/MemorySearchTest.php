@@ -53,7 +53,7 @@ final class MemorySearchTest extends TestCase
             $pdo = self::$pdo = TestDatabase::migrated();
 
             return [
-                new PostgresMemoryStore($pdo, new PostgresRows($pdo), new SystemClock()),
+                TestDatabase::store($pdo),
                 new PostgresMemorySearch($pdo),
             ];
         }];

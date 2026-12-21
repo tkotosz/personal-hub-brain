@@ -5,8 +5,14 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Infrastructure\Postgres\Connection;
+use App\Infrastructure\Postgres\PostgresMemoryStore;
+use App\Infrastructure\Postgres\PostgresRows;
+use LogicException;
 use PDO;
 use PHPUnit\Framework\TestCase;
+use Tkotosz\CloudEventsOutbox\EventRecorder;
+use Tkotosz\CloudEventsOutbox\Pdo\PdoOutbox;
+use Tkotosz\CloudEventsOutbox\SystemClock;
 use Turnout\Database\Migrations;
 
 /**
@@ -33,6 +39,46 @@ final class TestDatabase
         new Migrations($pdo, dirname(__DIR__, 2) . '/migrations')->run();
 
         return $pdo;
+    }
+
+    /** The PostgreSQL memory store on this database, announcing into its outbox table. */
+    public static function store(PDO $pdo, ?PostgresRows $rows = null): PostgresMemoryStore
+    {
+        return new PostgresMemoryStore($pdo, $rows ?? new PostgresRows($pdo), new SystemClock(), self::events($pdo));
+    }
+
+    /** What a store records its announcements with: the outbox table of this database, as the service's `brain`. */
+    public static function events(PDO $pdo): EventRecorder
+    {
+        return new EventRecorder(new PdoOutbox($pdo), 'brain');
+    }
+
+    /**
+     * What the outbox holds, sorted by type and subject (events recorded in the same millisecond
+     * have no order of their own).
+     *
+     * @return list<array{type: string, subject: string, data: array<mixed>}>
+     */
+    public static function outbox(PDO $pdo): array
+    {
+        $statement = $pdo->query('SELECT event FROM outbox');
+        $events = [];
+        foreach ($statement === false ? [] : $statement->fetchAll(PDO::FETCH_COLUMN) as $json) {
+            $event = json_decode(is_string($json) ? $json : '', true, flags: JSON_THROW_ON_ERROR);
+            if (!is_array($event) || !is_string($event['type'] ?? null) || !is_string($event['subject'] ?? null)) {
+                throw new LogicException('An outbox event without a type and a subject');
+            }
+            $data = $event['data'] ?? [];
+            $events[] = [
+                'type' => $event['type'],
+                'subject' => $event['subject'],
+                'data' => is_array($data) ? $data : [],
+            ];
+        }
+        usort($events, static fn (array $a, array $b): int => [$a['type'], $a['subject']]
+            <=> [$b['type'], $b['subject']]);
+
+        return $events;
     }
 
     public static function drop(PDO $pdo): void

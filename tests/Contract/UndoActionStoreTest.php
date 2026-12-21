@@ -65,7 +65,7 @@ final class UndoActionStoreTest extends TestCase
             $pdo = self::$pdo = TestDatabase::migrated();
 
             return [
-                MemoryStore::class => new PostgresMemoryStore($pdo, new PostgresRows($pdo), new SystemClock()),
+                MemoryStore::class => TestDatabase::store($pdo),
                 MemoryViews::class => new PostgresMemoryViews($pdo, new PostgresRows($pdo)),
                 ActionHistory::class => new PostgresActionHistory($pdo),
             ];

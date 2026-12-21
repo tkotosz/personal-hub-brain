@@ -48,7 +48,7 @@ final class MemoryStoreTest extends TestCase
         yield 'PostgreSQL' => [static function (): MemoryStore {
             self::$pdo = TestDatabase::migrated();
 
-            return new PostgresMemoryStore(self::$pdo, new PostgresRows(self::$pdo), new SystemClock());
+            return TestDatabase::store(self::$pdo);
         }];
     }
 

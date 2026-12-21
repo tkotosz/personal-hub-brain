@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace App\Presentation\Events;
 
+use App\Application\ResendSearchDocuments\Data\ReindexRequested;
+use App\Application\ResendSearchDocuments\Data\Resent;
+use App\Application\ResendSearchDocuments\ResendSearchDocuments;
 use CloudEvents\V1\CloudEventInterface;
 use OpenTelemetry\API\Globals;
 use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
 use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\StatusCode;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 use Throwable;
 use Tkotosz\CloudEventsOutbox\Pdo\Deduplication;
+use Turnout\Pipeline\BrokenPipe;
+use Turnout\Pipelines;
 
 /**
  * The way in for events: each event the worker takes from the queue, handled once (deduplicated by
@@ -21,8 +27,11 @@ use Tkotosz\CloudEventsOutbox\Pdo\Deduplication;
  */
 final readonly class HandleEvent
 {
-    public function __construct(private Deduplication $once, private LoggerInterface $logger)
-    {
+    public function __construct(
+        private Pipelines $pipelines,
+        private Deduplication $once,
+        private LoggerInterface $logger,
+    ) {
     }
 
     /** @throws Throwable what the work throws: the event stays on the queue */
@@ -55,11 +64,49 @@ final readonly class HandleEvent
     }
 
     /**
-     * The use case for the event's type. None is bound yet (Subscriptions::PATTERNS): an event
-     * that arrives all the same is bound by mistake, and nothing is done.
+     * The reindex the search service asks for (`{ reindexId, services }`). A request for other
+     * services, or a malformed one, is logged and left alone.
      */
+    private function reindex(CloudEventInterface $event): mixed
+    {
+        $data = $event->getData();
+        if (!is_array($data) || !is_string($data['reindexId'] ?? null)) {
+            $this->logger->warning('A reindex request without a reindexId: left alone', ['eventId' => $event->getId()]);
+
+            return null;
+        }
+        $services = $data['services'] ?? null;
+        $result = $this->pipelines->run(ResendSearchDocuments::class, new ReindexRequested(
+            $data['reindexId'],
+            is_array($services) ? array_values(array_filter($services, is_string(...))) : null,
+        ));
+        if ($result instanceof Resent && $result->count === null) {
+            $this->logger->info('A reindex asked of other services: left alone', ['reindexId' => $data['reindexId']]);
+        }
+
+        return $result;
+    }
+
+    /** @throws RuntimeException when the use case's store is down */
     private function work(CloudEventInterface $event): void
     {
+        $result = match ($event->getType()) {
+            'search.reindex.requested' => $this->reindex($event),
+            default => $this->unbound($event), // bound by mistake: nothing to do
+        };
+        if ($result instanceof BrokenPipe) {
+            throw new RuntimeException(
+                "Handling {$event->getType()} broke: {$result->exception->getMessage()}",
+                0,
+                $result->exception,
+            );
+        }
+    }
+
+    private function unbound(CloudEventInterface $event): mixed
+    {
         $this->logger->notice('Event of a type the brain does not handle', ['eventType' => $event->getType()]);
+
+        return null;
     }
 }

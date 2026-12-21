@@ -17,4 +17,7 @@ final class LastResult
 
     /** how many actions the change log had before the last use case ran */
     public int $actionsBefore = 0;
+
+    /** how many announcements the store had made before the last use case ran */
+    public int $announcedBefore = 0;
 }

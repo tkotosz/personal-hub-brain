@@ -30,6 +30,9 @@ use Turnout\Pipeline\Stop;
  */
 final readonly class Work
 {
+    /** microseconds to wait after each event sent: 200 a second at most (personal-hub contract/search.md) */
+    private const int PER_EVENT = 5000;
+
     public function __construct(
         private PDO $pdo,
         private AMQPChannel $channel,
@@ -61,6 +64,9 @@ final readonly class Work
                 $failed->none();
             }
             [$sent, $handled] = $result ?? [0, 0];
+            if ($sent > 0) {
+                usleep($sent * self::PER_EVENT);
+            }
             if ($input->once || (yield from Ask::for(new Round($round, $sent, $handled))) instanceof Stop) {
                 return Outcome::text()->with(Tone::Note, "Stopped after $round rounds");
             }

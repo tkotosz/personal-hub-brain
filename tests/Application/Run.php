@@ -9,7 +9,8 @@ use Closure;
 
 /**
  * Runs the use case of a scenario's `When`: what it gave goes into LastResult, with how many
- * actions the change log had before it ran, so a `Then` can tell whether it recorded anything.
+ * actions the change log had before it ran, and how many announcements the store had made, so a
+ * `Then` can tell whether it recorded or announced anything.
  */
 final readonly class Run
 {
@@ -21,6 +22,7 @@ final readonly class Run
     public function __invoke(Closure $useCase): void
     {
         $this->lastResult->actionsBefore = count($this->store->log());
+        $this->lastResult->announcedBefore = count($this->store->announced());
         $this->lastResult->value = $useCase();
     }
 }

@@ -36,7 +36,7 @@ final class PostgresMemorySearchTest extends TestCase
     protected function setUp(): void
     {
         $this->pdo = TestDatabase::migrated();
-        $this->store = new PostgresMemoryStore($this->pdo, new PostgresRows($this->pdo), new SystemClock());
+        $this->store = TestDatabase::store($this->pdo);
     }
 
     protected function tearDown(): void
