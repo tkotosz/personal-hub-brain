@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Tests;
 
 use App\Application\GetMemory\ReadModel\MemoryViews;
+use App\Application\RecentActions\ReadModel\ActionHistory;
 use App\Domain\Memory\MemoryStore;
+use App\Infrastructure\Memory\InMemoryActionHistory;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
 use App\Infrastructure\Memory\InMemoryMemoryViews;
 use PDO;
@@ -43,6 +45,7 @@ final class TestContainer
             InMemoryMemoryStore::class => $memories,
             MemoryStore::class => $memories,
             MemoryViews::class => new InMemoryMemoryViews($memories),
+            ActionHistory::class => new InMemoryActionHistory($memories),
             PDO::class => self::database(),
             // what the service logs, kept out of the tests' output
             LoggerInterface::class => new NullLogger(),

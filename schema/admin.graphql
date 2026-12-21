@@ -188,6 +188,47 @@ type BrainMemoryPayload {
   userErrors: [UserError!]!
 }
 
+type PageInfo @shareable {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+"""
+One action of the change log: everything one change did at once, to undo as a whole. Its id is a
+plain UUID: actions belong to no mind.
+"""
+type BrainAction {
+  id: ID!
+  madeBy: BrainMaker!
+  "Why it was made: the caller's reason, or what the change did (`change note \"Water meter\": title`)."
+  reason: String!
+  "Where it was made (the phone, Claude Code on the server)."
+  context: String
+  at: DateTime!
+  "The action this one took back, when it is an undo."
+  undoes: ID
+  "The undo that took this action back, when one did."
+  undoneBy: ID
+  "How many rows (memories, notes, aliases, references, links) it changed."
+  changedRows: Int!
+}
+
+type BrainActionConnection {
+  nodes: [BrainAction!]!
+  pageInfo: PageInfo!
+  "How many actions the change log holds in all."
+  totalCount: Int!
+}
+
+"What undoing an action gave."
+type BrainUndoPayload {
+  "The undo recorded, which is an action of its own: undo it to bring the action back; null when refused."
+  actionId: ID
+  "The action taken back, as it is now; null when refused."
+  undone: BrainAction
+  userErrors: [UserError!]!
+}
+
 input CreateBrainMemoryInput {
   "The owner's (default), or Claude's own for its know-how."
   mind: BrainMind = OWNER
@@ -256,6 +297,15 @@ input DeleteBrainMemoryInput {
 input RestoreBrainMemoryInput {
   memoryId: ID!
   context: String
+  reason: String
+}
+
+input UndoBrainActionInput {
+  "The action to take back, as a change's `actionId` or `brainActions` gives it."
+  actionId: ID!
+  "Where the undo is made (the phone, Claude Code on the server); kept with it."
+  context: String
+  "Why; kept with the undo. Without one it reads `undo: <the action's reason>`."
   reason: String
 }
 
@@ -396,6 +446,11 @@ input AttachBrainFileInput {
 type Query {
   "One memory with everything it has, deleted or not; null when there is none."
   brainMemory(id: ID!): BrainMemory
+  """
+  The change log's actions, newest first, a page at a time: `first` 20 when left out, at most 100;
+  `after` is the previous page's `endCursor`.
+  """
+  brainActions(first: Int, after: String): BrainActionConnection!
 }
 
 type Mutation {
@@ -411,6 +466,12 @@ type Mutation {
   deleteBrainMemory(input: DeleteBrainMemoryInput!): BrainMemoryPayload!
   "Brings a deleted memory back with everything it had; one merged into another is unmerged instead."
   restoreBrainMemory(input: RestoreBrainMemoryInput!): BrainMemoryPayload!
+  """
+  Takes an action back as a whole, or not at all: refused when later actions changed the same
+  rows (undo those first, newest first) or when it would remove a memory later rows point at. The
+  undo is an action of its own: undoing it brings the action back.
+  """
+  undoBrainAction(input: UndoBrainActionInput!): BrainUndoPayload!
   "Adds a note to a memory: one action of whoever asks, to undo it by. The payload gives the memory."
   addBrainNote(input: AddBrainNoteInput!): BrainMemoryPayload!
   "Rewrites a note: who wrote it and when stay. The payload gives the memory it belongs to."

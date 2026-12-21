@@ -8,6 +8,7 @@ use App\Presentation\Http\GraphQL\Fields\AddBrainAliasMutation;
 use App\Presentation\Http\GraphQL\Fields\AddBrainNoteMutation;
 use App\Presentation\Http\GraphQL\Fields\AddBrainReferenceMutation;
 use App\Presentation\Http\GraphQL\Fields\AttachBrainFileMutation;
+use App\Presentation\Http\GraphQL\Fields\BrainActionsQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainMemoryQuery;
 use App\Presentation\Http\GraphQL\Fields\ChangeBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\ChangeBrainNoteMutation;
@@ -19,6 +20,7 @@ use App\Presentation\Http\GraphQL\Fields\RemoveBrainAliasMutation;
 use App\Presentation\Http\GraphQL\Fields\RemoveBrainNoteMutation;
 use App\Presentation\Http\GraphQL\Fields\RemoveBrainReferenceMutation;
 use App\Presentation\Http\GraphQL\Fields\RestoreBrainMemoryMutation;
+use App\Presentation\Http\GraphQL\Fields\UndoBrainActionMutation;
 use App\Presentation\Http\GraphQL\Fields\UnlinkBrainMemoriesMutation;
 use Tkotosz\GraphQLFederation\Subgraph;
 
@@ -36,10 +38,12 @@ final class AdminSubgraph
 
     public function __construct(
         private readonly BrainMemoryQuery $brainMemory,
+        private readonly BrainActionsQuery $brainActions,
         private readonly CreateBrainMemoryMutation $createBrainMemory,
         private readonly ChangeBrainMemoryMutation $changeBrainMemory,
         private readonly DeleteBrainMemoryMutation $deleteBrainMemory,
         private readonly RestoreBrainMemoryMutation $restoreBrainMemory,
+        private readonly UndoBrainActionMutation $undoBrainAction,
         private readonly AddBrainNoteMutation $addBrainNote,
         private readonly ChangeBrainNoteMutation $changeBrainNote,
         private readonly RemoveBrainNoteMutation $removeBrainNote,
@@ -60,6 +64,7 @@ final class AdminSubgraph
             sdl: file_get_contents(dirname(__DIR__, 4) . '/schema/admin.graphql'),
             resolvers: [
                 'Query.brainMemory' => fn (mixed $root, array $args): ?array => ($this->brainMemory)($args),
+                'Query.brainActions' => fn (mixed $root, array $args): array => ($this->brainActions)($args),
                 'Mutation.createBrainMemory' => fn (mixed $root, array $args): array
                     => ($this->createBrainMemory)($args),
                 'Mutation.changeBrainMemory' => fn (mixed $root, array $args): array
@@ -68,6 +73,8 @@ final class AdminSubgraph
                     => ($this->deleteBrainMemory)($args),
                 'Mutation.restoreBrainMemory' => fn (mixed $root, array $args): array
                     => ($this->restoreBrainMemory)($args),
+                'Mutation.undoBrainAction' => fn (mixed $root, array $args): array
+                    => ($this->undoBrainAction)($args),
                 'Mutation.addBrainNote' => fn (mixed $root, array $args): array => ($this->addBrainNote)($args),
                 'Mutation.changeBrainNote' => fn (mixed $root, array $args): array
                     => ($this->changeBrainNote)($args),

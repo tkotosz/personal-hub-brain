@@ -15,11 +15,13 @@ use App\Tests\Application\GetMemoryContext;
 use App\Tests\Application\LinkMemoriesContext;
 use App\Tests\Application\MarkReferenceContext;
 use App\Tests\Application\MemoriesContext;
+use App\Tests\Application\RecentActionsContext;
 use App\Tests\Application\RefusalsContext;
 use App\Tests\Application\RemoveAliasContext;
 use App\Tests\Application\RemoveNoteContext;
 use App\Tests\Application\RemoveReferenceContext;
 use App\Tests\Application\RestoreMemoryContext;
+use App\Tests\Application\UndoActionContext;
 use App\Tests\Application\UnlinkMemoriesContext;
 use App\Tests\TestContainer;
 use Behat\Config\Config;
@@ -44,6 +46,8 @@ return new Config()->withProfile(
             // one per use case
             CreateMemoryContext::class,
             GetMemoryContext::class,
+            RecentActionsContext::class,
+            UndoActionContext::class,
             AddNoteContext::class,
             ChangeNoteContext::class,
             RemoveNoteContext::class,
