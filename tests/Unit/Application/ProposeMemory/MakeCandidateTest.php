@@ -61,6 +61,18 @@ final class MakeCandidateTest extends TestCase
         self::assertSame('(no title)', $made->message->title);
     }
 
+    public function testAPropertyGivenAsNullIsLeftOut(): void
+    {
+        $made = self::make(self::note(
+            service: 'activities',
+            kind: 'activity',
+            properties: ['sport' => 'cycling', 'distance_m' => 1200, 'elevation_gain_m' => null],
+        ));
+
+        self::assertInstanceOf(Candidate::class, $made);
+        self::assertEquals(['sport' => 'cycling', 'distance_m' => 1200], $made->message->properties);
+    }
+
     public function testOneMomentGivesTheSameEnd(): void
     {
         $made = self::make(self::note(happenedFrom: '2026-12-20T10:00:00+01:00'));

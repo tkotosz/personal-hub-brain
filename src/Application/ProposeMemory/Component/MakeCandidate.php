@@ -111,6 +111,8 @@ final readonly class MakeCandidate
         if ($properties instanceof InvalidValue) {
             return $properties;
         }
+        // a property given as null is left out: a rule passes null for what its record lacks
+        $properties = array_filter($properties, static fn (mixed $value): bool => $value !== null);
         $smallCopy = self::object('small_copy', $proposal->smallCopy);
         if ($smallCopy instanceof InvalidValue) {
             return $smallCopy;
