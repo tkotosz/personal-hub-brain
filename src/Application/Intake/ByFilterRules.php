@@ -6,10 +6,11 @@ namespace App\Application\Intake;
 
 use App\Domain\Intake\Candidate;
 use App\Domain\Intake\Decision;
+use App\Domain\Intake\FilterRule;
 use App\Domain\Intake\FilterRules;
 use RuntimeException;
 
-/** The owner's filter rules: the first that applies (the newest first) keeps or forgets, with its reason. */
+/** The owner's filter rules: the narrowest that applies keeps or forgets, with its reason. */
 final readonly class ByFilterRules implements Classifier
 {
     public function __construct(private FilterRules $rules)
@@ -19,12 +20,18 @@ final readonly class ByFilterRules implements Classifier
     /** @throws RuntimeException */
     public function classify(Candidate $candidate): ?Decision
     {
-        foreach ($this->rules->all() as $rule) {
-            if ($rule->appliesTo($candidate)) {
-                return $rule->keep ? Decision::keep([$rule->reason]) : Decision::forget([$rule->reason]);
-            }
+        // the narrowest rule that applies decides; of equally narrow ones, the oldest (all() lists
+        // them oldest first, and the sort keeps that order)
+        $applying = array_values(array_filter(
+            $this->rules->all(),
+            static fn (FilterRule $rule): bool => $rule->appliesTo($candidate),
+        ));
+        usort($applying, static fn (FilterRule $a, FilterRule $b): int => $b->narrowness() <=> $a->narrowness());
+        $rule = $applying[0] ?? null;
+        if ($rule === null) {
+            return null;
         }
 
-        return null;
+        return $rule->keep ? Decision::keep([$rule->reason]) : Decision::forget([$rule->reason]);
     }
 }

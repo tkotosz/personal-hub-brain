@@ -50,4 +50,19 @@ final readonly class FilterRule
 
         return true;
     }
+
+    /**
+     * How narrow it is, to choose among the rules that apply: one with a subject before one
+     * without, then the narrower sender, then the longer subject.
+     *
+     * @return array{int, int, int}
+     */
+    public function narrowness(): array
+    {
+        return [
+            $this->subject === null ? 0 : 1,
+            $this->sender?->narrowness() ?? 0,
+            mb_strlen($this->subject ?? ''),
+        ];
+    }
 }

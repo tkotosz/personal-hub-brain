@@ -10,7 +10,8 @@ use RuntimeException;
 interface FilterRules
 {
     /**
-     * Every rule, the newest first: the first that applies to a candidate decides it.
+     * Every rule, the oldest first: of the rules that apply to a candidate, the narrowest decides
+     * (FilterRule::narrowness), the oldest of equally narrow ones.
      *
      * @return list<FilterRule>
      * @throws RuntimeException

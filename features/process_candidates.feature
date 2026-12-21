@@ -143,16 +143,27 @@ Feature: Process candidates
     And the memory holding "hub://mail/m-1" is a mail "Your statement" with the text "Balance: 12 000"
     And the proposal "p-1" keeps no text
 
-  Scenario: A rule for a domain covers every address at that host only
-    Given the owner has the rule "newsletters are forgotten" to forget mail from "@news.example.com"
+  Scenario: A rule for a domain covers every address at that host and below it
+    Given the owner has the rule "the example mail is forgotten" to forget mail from "@example.com"
     And "mail" has proposed the mail "m-1" as "p-1" titled "Weekly" from "digest@news.example.com"
-    And "mail" has proposed the mail "m-2" as "p-2" titled "Weekly" from "digest@example.com"
+    And "mail" has proposed the mail "m-2" as "p-2" titled "Hello" from "ada@example.com"
+    And "mail" has proposed the mail "m-3" as "p-3" titled "Weekly" from "digest@example.org"
     When the intake processes the waiting candidates
-    Then the intake says "2 in: 1 forgotten, 1 held"
-    And the proposal "p-1" is decided forget: newsletters are forgotten
-    And the proposal "p-2" is held: no filter rule applies, with the choices keep, forget
+    Then the intake says "3 in: 2 forgotten, 1 held"
+    And the proposal "p-1" is decided forget: the example mail is forgotten
+    And the proposal "p-2" is decided forget: the example mail is forgotten
+    And the proposal "p-3" is held: no filter rule applies, with the choices keep, forget
 
-  Scenario: A rule can name a part of the subject, and the newest rule decides
+  Scenario: A rule for an address decides before a rule for its domain, whichever is newer
+    Given the owner has the rule "Ada's mail is kept" to keep mail from "ada@example.com"
+    And the owner has the rule "the example mail is forgotten" to forget mail from "@example.com"
+    And "mail" has proposed the mail "m-1" as "p-1" titled "Hello" from "ada@example.com"
+    And "mail" has proposed the mail "m-2" as "p-2" titled "Hello" from "bob@example.com"
+    When the intake processes the waiting candidates
+    Then the proposal "p-1" is decided keep: Ada's mail is kept
+    And the proposal "p-2" is decided forget: the example mail is forgotten
+
+  Scenario: A rule naming a part of the subject decides before one without
     Given the owner has the rule "the shop is forgotten" to forget mail from "@shop.example.com"
     And the owner has the rule "orders are kept" to keep mail from "@shop.example.com" with "ORDER" in the subject
     And "mail" has proposed the mail "m-1" as "p-1" titled "Your order is on its way" from "no-reply@shop.example.com"

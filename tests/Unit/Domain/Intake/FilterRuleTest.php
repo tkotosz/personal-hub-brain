@@ -29,7 +29,8 @@ final class FilterRuleTest extends TestCase
         yield 'another address' => ['ada@example.com', 'bob@example.com', false];
         yield 'a host covers its addresses' => ['@example.com', 'bob@example.com', true];
         yield 'a host in other case' => ['@Example.com', 'bob@EXAMPLE.com', true];
-        yield 'a host is the full host' => ['@example.com', 'bob@mail.example.com', false];
+        yield 'a host covers the hosts below it' => ['@example.com', 'bob@mail.example.com', true];
+        yield 'a host written without @' => ['example.com', 'bob@example.com', true];
         yield 'a host is not a suffix of a longer name' => ['@example.com', 'bob@notexample.com', false];
     }
 
@@ -46,7 +47,7 @@ final class FilterRuleTest extends TestCase
     public static function notPatterns(): iterable
     {
         yield 'empty' => [''];
-        yield 'no at sign' => ['example.com'];
+        yield 'no host' => ['ada@'];
         yield 'a host without a dot' => ['@localhost'];
         yield 'two at signs' => ['a@b@example.com'];
         yield 'a space in the address' => ['a b@example.com'];

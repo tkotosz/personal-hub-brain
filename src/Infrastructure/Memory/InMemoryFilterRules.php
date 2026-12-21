@@ -22,6 +22,6 @@ final class InMemoryFilterRules implements FilterRules
 
     public function all(): array
     {
-        return array_reverse($this->rules);
+        return $this->rules;
     }
 }
