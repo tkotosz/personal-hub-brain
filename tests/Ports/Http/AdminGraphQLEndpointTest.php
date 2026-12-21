@@ -4,18 +4,24 @@ declare(strict_types=1);
 
 namespace App\Tests\Ports\Http;
 
+use App\Application\AddAlias\AddAlias;
+use App\Application\AddAlias\Data\AliasToAdd;
+use App\Application\AddAlias\Error\AliasTaken;
 use App\Application\CreateMemory\CreateMemory;
 use App\Application\CreateMemory\Data\NewMemory;
 use App\Application\GetMemory\Data\WhichMemory;
 use App\Application\GetMemory\GetMemory;
 use App\Application\GetMemory\ReadModel\LinkedMemory;
 use App\Application\GetMemory\ReadModel\MemoryView;
+use App\Application\RemoveAlias\Data\AliasToRemove;
+use App\Application\RemoveAlias\RemoveAlias;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
 use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\Memory\InvalidValue;
+use App\Domain\Memory\ItemRef;
 use App\Domain\Memory\Kind;
 use App\Domain\Memory\Link;
 use App\Domain\Memory\Maker;
@@ -48,6 +54,7 @@ final class AdminGraphQLEndpointTest extends TestCase
 {
     private const string MEMORY = 'owner/00000000-0000-7000-8000-000000000001';
     private const string PLACE = 'owner/00000000-0000-7000-8000-000000000002';
+    private const string ALIAS = 'owner/00000000-0000-7000-8000-000000000005';
 
     public function testTheInputIsTheCommandByTheOwner(): void
     {
@@ -173,6 +180,163 @@ final class AdminGraphQLEndpointTest extends TestCase
             'actionId' => null,
             'userErrors' => [$userError],
         ]]], Responses::json($answer));
+    }
+
+    // W2: addBrainAlias, removeBrainAlias
+
+    public function testTheAliasInputIsTheCommandByTheOwner(): void
+    {
+        $add = StandIn::giving(new Recorded(self::ALIAS, TestRows::id('00000000-0000-7000-8000-000000000009')));
+
+        self::send(self::query(
+            'mutation($input: AddBrainAliasInput!) { addBrainAlias(input: $input) { actionId } }',
+            ['input' => [
+                'memoryId' => self::MEMORY,
+                'name' => 'the Balaton loop',
+                'context' => 'the phone',
+                'reason' => 'what we call it',
+            ]],
+        ), [AddAlias::class => $add]);
+
+        self::assertEquals(
+            new AliasToAdd(new By(Maker::Owner, 'the phone', 'what we call it'), self::MEMORY, 'the Balaton loop'),
+            $add->received(),
+        );
+    }
+
+    public function testTheMemoryAnAliasWasAddedToIsReadWithTheActionToUndoItBy(): void
+    {
+        $get = StandIn::giving(self::view());
+
+        $answer = self::send(self::query(
+            'mutation { addBrainAlias(input: {memoryId: "' . self::MEMORY . '", name: "the loop"}) '
+            . '{ memory { id } actionId userErrors { code } } }',
+        ), [
+            AddAlias::class => StandIn::giving(
+                new Recorded(self::ALIAS, TestRows::id('00000000-0000-7000-8000-000000000009')),
+            ),
+            GetMemory::class => $get,
+        ]);
+
+        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertSame(['data' => ['addBrainAlias' => [
+            'memory' => ['id' => self::MEMORY],
+            'actionId' => '00000000-0000-7000-8000-000000000009',
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+    }
+
+    /** @return iterable<string, array{object, array<string, mixed>}> */
+    public static function aliasRefusals(): iterable
+    {
+        yield 'a name that cannot be' => [
+            new InvalidValue('alias', 'is empty'),
+            ['path' => ['input', 'alias'], 'code' => 'INVALID_VALUE', 'message' => 'alias is empty'],
+        ];
+        yield 'a name the memory has' => [
+            new AliasTaken('The Balaton Loop', new ItemRef(Mind::Owner, TestRows::id(self::id(self::ALIAS)))),
+            [
+                'path' => ['input', 'name'],
+                'code' => 'ALIAS_TAKEN',
+                'message' => 'The memory is already called "The Balaton Loop" (' . self::ALIAS . ').',
+            ],
+        ];
+        yield 'a memory that is not there' => [
+            new NotFound('memory', self::MEMORY),
+            ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no memory ' . self::MEMORY . '.'],
+        ];
+        yield 'a deleted memory' => [
+            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            [
+                'path' => null,
+                'code' => 'MEMORY_DELETED',
+                'message' => 'The memory ' . self::MEMORY . ' is deleted: nothing of it changes until it is restored.',
+            ],
+        ];
+        yield 'a row changed meanwhile' => [
+            new ChangedMeanwhile([]),
+            [
+                'path' => null,
+                'code' => 'CHANGED_MEANWHILE',
+                'message' => 'Something it changes was changed meanwhile: read it again and try again.',
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $userError */
+    #[DataProvider('aliasRefusals')]
+    public function testAnAliasRefusalIsAUserError(object $refusal, array $userError): void
+    {
+        $answer = self::send(self::query(
+            'mutation { addBrainAlias(input: {memoryId: "' . self::MEMORY . '", name: "x"}) '
+            . '{ memory { id } actionId userErrors { path code message } } }',
+        ), [AddAlias::class => StandIn::giving($refusal)]);
+
+        self::assertSame(['data' => ['addBrainAlias' => [
+            'memory' => null,
+            'actionId' => null,
+            'userErrors' => [$userError],
+        ]]], Responses::json($answer));
+    }
+
+    public function testTheRemovedAliasIsTheCommandAndTheMemoryItWasOnIsRead(): void
+    {
+        $remove = StandIn::giving(new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')));
+        $get = StandIn::giving(self::view());
+
+        $answer = self::send(self::query(
+            'mutation { removeBrainAlias(input: {aliasId: "' . self::ALIAS . '", context: "the phone"}) '
+            . '{ memory { id } actionId userErrors { code } } }',
+        ), [RemoveAlias::class => $remove, GetMemory::class => $get]);
+
+        self::assertEquals(new AliasToRemove(new By(Maker::Owner, 'the phone'), self::ALIAS), $remove->received());
+        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertSame(['data' => ['removeBrainAlias' => [
+            'memory' => ['id' => self::MEMORY],
+            'actionId' => '00000000-0000-7000-8000-000000000009',
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+    }
+
+    /** @param array<string, mixed> $userError */
+    #[DataProvider('aliasRemovalRefusals')]
+    public function testARemovalRefusalIsAUserError(object $refusal, array $userError): void
+    {
+        $answer = self::send(self::query(
+            'mutation { removeBrainAlias(input: {aliasId: "' . self::ALIAS . '"}) '
+            . '{ memory { id } actionId userErrors { path code message } } }',
+        ), [RemoveAlias::class => StandIn::giving($refusal)]);
+
+        self::assertSame(['data' => ['removeBrainAlias' => [
+            'memory' => null,
+            'actionId' => null,
+            'userErrors' => [$userError],
+        ]]], Responses::json($answer));
+    }
+
+    /** @return iterable<string, array{object, array<string, mixed>}> */
+    public static function aliasRemovalRefusals(): iterable
+    {
+        yield 'an alias that is not there' => [
+            new NotFound('alias', self::ALIAS),
+            ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no alias ' . self::ALIAS . '.'],
+        ];
+        yield 'an id that is no alias' => [
+            new InvalidValue('alias', 'is not a memory: mind/id, as owner/<id>'),
+            [
+                'path' => ['input', 'alias'],
+                'code' => 'INVALID_VALUE',
+                'message' => 'alias is not a memory: mind/id, as owner/<id>',
+            ],
+        ];
+        yield 'a deleted memory' => [
+            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            [
+                'path' => null,
+                'code' => 'MEMORY_DELETED',
+                'message' => 'The memory ' . self::MEMORY . ' is deleted: nothing of it changes until it is restored.',
+            ],
+        ];
     }
 
     public function testAMemoryIsReadInTheSchemasShapes(): void
