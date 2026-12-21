@@ -215,6 +215,26 @@ input CreateBrainMemoryInput {
   reason: String
 }
 
+input AddBrainAliasInput {
+  "The memory to name: `owner/<uuid>`, not deleted."
+  memoryId: ID!
+  "The other name, not empty, at most 200 characters; a memory has each name once, whatever the letters' case."
+  alias: String!
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
+input RemoveBrainAliasInput {
+  "The alias: `owner/<uuid>`, as the memory's aliases give it."
+  aliasId: ID!
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
 type Query {
   "One memory with everything it has, deleted or not; null when there is none."
   brainMemory(id: ID!): BrainMemory
@@ -223,4 +243,8 @@ type Query {
 type Mutation {
   "Makes a memory: one action of whoever asks, to undo it by."
   createBrainMemory(input: CreateBrainMemoryInput!): BrainMemoryPayload!
+  "Gives a memory another name it is found by: one action; the payload gives the memory."
+  addBrainAlias(input: AddBrainAliasInput!): BrainMemoryPayload!
+  "Removes an alias: one action; the payload gives the memory it was on."
+  removeBrainAlias(input: RemoveBrainAliasInput!): BrainMemoryPayload!
 }
