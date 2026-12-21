@@ -9,8 +9,8 @@ use App\Domain\Memory\ItemRef;
 use App\Domain\Memory\MemoryRef;
 
 /**
- * A note, reference, alias or link to add, change or remove: its row before (none when added) and
- * after (none when removed), and the memory it belongs to. When both are the same, nothing is recorded.
+ * A note, reference, alias or link of a memory to add, change or remove: its row before (none when
+ * added) and after (none when removed). When both are the same, nothing is recorded.
  */
 final readonly class ItemToRecord
 {

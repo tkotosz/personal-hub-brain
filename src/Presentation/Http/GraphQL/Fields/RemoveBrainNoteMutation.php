@@ -43,7 +43,7 @@ final readonly class RemoveBrainNoteMutation
 
         return match (true) {
             $recorded instanceof Recorded => [
-                'memory' => $this->shapes->memoryAt($recorded->memory ?? $recorded->ref),
+                'memory' => $this->shapes->memoryAt($recorded->memory),
                 'actionId' => $recorded->action?->asString(),
                 'userErrors' => [],
             ],

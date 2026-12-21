@@ -10,7 +10,10 @@ use App\Application\Shared\Recorder;
 use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\ChangeLog\RowChange;
 
-/** The note, reference, alias or link added, changed or removed, as one action; nothing when it is unchanged. */
+/**
+ * The note, reference, alias or link added, changed or removed, as one action; nothing when it is
+ * unchanged. What it gives names the item and the memory it is on.
+ */
 final readonly class RecordItem
 {
     public function __construct(private Recorder $recorder)

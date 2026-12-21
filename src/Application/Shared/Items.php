@@ -30,7 +30,7 @@ final readonly class Items
     /** @throws RuntimeException the store is down */
     public function note(string $ref): Note|InvalidValue|NotFound|MemoryIsDeleted
     {
-        $item = ItemRef::from($ref, 'note');
+        $item = ItemRef::from($ref, 'note_id');
         if ($item instanceof InvalidValue) {
             return $item;
         }
@@ -42,7 +42,7 @@ final readonly class Items
     /** @throws RuntimeException the store is down */
     public function reference(string $ref): Reference|InvalidValue|NotFound|MemoryIsDeleted
     {
-        $item = ItemRef::from($ref, 'reference');
+        $item = ItemRef::from($ref, 'reference_id');
         if ($item instanceof InvalidValue) {
             return $item;
         }
@@ -56,7 +56,7 @@ final readonly class Items
     /** @throws RuntimeException the store is down */
     public function alias(string $ref): Alias|InvalidValue|NotFound|MemoryIsDeleted
     {
-        $item = ItemRef::from($ref, 'alias');
+        $item = ItemRef::from($ref, 'alias_id');
         if ($item instanceof InvalidValue) {
             return $item;
         }
@@ -68,7 +68,7 @@ final readonly class Items
     /** @throws RuntimeException the store is down */
     public function link(string $ref): Link|InvalidValue|NotFound|MemoryIsDeleted
     {
-        $item = ItemRef::from($ref, 'link');
+        $item = ItemRef::from($ref, 'link_id');
         if ($item instanceof InvalidValue) {
             return $item;
         }

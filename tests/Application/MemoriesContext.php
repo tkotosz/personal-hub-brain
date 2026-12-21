@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Application;
 
+use App\Application\AddAlias\AddAlias;
+use App\Application\AddAlias\Data\AliasToAdd;
 use App\Application\AddNote\AddNote;
 use App\Application\AddNote\Data\NoteToAdd;
 use App\Application\CreateMemory\CreateMemory;
@@ -31,9 +33,9 @@ use Webmozart\Assert\Assert;
  * Memories a scenario starts with, named by their titles, and what any scenario checks about a
  * memory. Memories are made through CreateMemory, as the owner (or Claude, in its own mind).
  *
- * The notes, references, aliases, links and deletions a scenario starts with are recorded as rows
- * here, as the owner, until the use case that makes each is ported (AddReference,
- * AddAlias, LinkMemories, DeleteMemory): the task porting one switches its `Given` to run it.
+ * The references, links and deletions a scenario starts with are recorded as rows here, as the
+ * owner, until the use case that makes each is ported (AddReference, LinkMemories, DeleteMemory):
+ * the task porting one switches its `Given` to run it.
  */
 final class MemoriesContext implements Context
 {
@@ -152,10 +154,10 @@ final class MemoriesContext implements Context
     #[Given(':title is also known as :alias')]
     public function isAlsoKnownAs(string $title, string $alias): void
     {
-        $memory = $this->named->memory($title);
-        $id = $this->store->nextId();
-        $this->setUp([RowChange::add(Table::Aliases, TestRows::alias($id, $memory, ['alias' => $alias]))]);
-        $this->named->name($alias, self::ref($memory, $id));
+        $this->named->name($alias, $this->done(fn (): mixed => $this->pipelines->run(
+            AddAlias::class,
+            new AliasToAdd(new By(Maker::Owner), $this->named->ref($title), $alias),
+        )));
     }
 
     #[Given(':from has been linked :type to :to')]
