@@ -443,6 +443,57 @@ input AttachBrainFileInput {
   reason: String
 }
 
+input MergeBrainMemoriesInput {
+  "The memory merged away: `owner/<uuid>` or `claude/<uuid>`, not deleted. It is deleted and leads to the memory kept."
+  memoryId: ID!
+  "The memory kept: the same mind and kind, not deleted, not the same memory. Of two activities, the one its leading service leads."
+  intoId: ID!
+  "Only say what the merge would do: nothing changes and no action is recorded. False when left out."
+  preview: Boolean
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
+input UnmergeBrainMemoriesInput {
+  "The merge to take back: the `actionId` the merge gave."
+  actionId: ID!
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
+"What a merge does (or would, for a preview)."
+type BrainMergeSummary {
+  "How many notes move to the memory kept."
+  movedNotes: Int!
+  "How many references move to the memory kept."
+  movedReferences: Int!
+  "How many aliases move to the memory kept; one it has already is dropped."
+  movedAliases: Int!
+  "How many links move to the memory kept."
+  movedLinks: Int!
+  "How many other memories point at the memory kept now (they pointed at the memory merged)."
+  pointingAtKept: Int!
+  "The fields the memory kept fills from the memory merged (why, applies_when, time, place, shape, properties: ...); none when it lacked nothing."
+  filled: [String!]!
+  "What is dropped instead of moved, and why (a link between the two, one the memory kept has already)."
+  dropped: [String!]!
+}
+
+"What a merge gave."
+type BrainMergePayload {
+  "The memory kept, as it is now; null when the merge was refused."
+  memory: BrainMemory
+  "The merge recorded, to undo or unmerge it by; null for a preview and when refused."
+  actionId: ID
+  "What the merge does; null when refused."
+  summary: BrainMergeSummary
+  userErrors: [UserError!]!
+}
+
 type Query {
   "One memory with everything it has, deleted or not; null when there is none."
   brainMemory(id: ID!): BrainMemory
@@ -507,4 +558,18 @@ type Mutation {
   does not call the files service. One action; the payload gives the memory.
   """
   attachBrainFile(input: AttachBrainFileInput!): BrainMemoryPayload!
+  """
+  Merges a memory into another that is the same thing, as one action: its notes, references, aliases
+  and links move to the memory kept, which fills only the fields it lacks; the memory merged is
+  deleted and leads to it (`merged_into`). With `preview` it only says what would happen. Of two
+  activities, the one its leading service leads is kept; two it both leads are refused. Undo the
+  action to take it back, or unmerge it when undoing is refused.
+  """
+  mergeBrainMemories(input: MergeBrainMemoriesInput!): BrainMergePayload!
+  """
+  Takes a merge back when undoing it is refused because something changed since: the memory merged
+  away returns with what the merge moved, while it is still on the memory kept; what arrived on the
+  memory kept after the merge stays. An action of its own. The payload's memory is the one brought back.
+  """
+  unmergeBrainMemories(input: UnmergeBrainMemoriesInput!): BrainMemoryPayload!
 }

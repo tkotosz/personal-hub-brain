@@ -9,6 +9,11 @@ use App\Application\ChangeMemory\Error\FieldLocked;
 use App\Application\DeleteMemory\Error\AlreadyDeleted;
 use App\Application\LinkMemories\Error\AlreadyLinked;
 use App\Application\LinkMemories\Error\LinkToItself;
+use App\Application\MergeMemories\Error\BothLed;
+use App\Application\MergeMemories\Error\DifferentKinds;
+use App\Application\MergeMemories\Error\DifferentMinds;
+use App\Application\MergeMemories\Error\KeepTheLed;
+use App\Application\MergeMemories\Error\SameMemory;
 use App\Application\RemoveReference\Error\LeadingReference;
 use App\Application\RestoreMemory\Error\MergedAway;
 use App\Application\RestoreMemory\Error\NotDeleted;
@@ -17,6 +22,8 @@ use App\Application\Shared\Error\NotFound;
 use App\Application\Shared\Error\ReferenceTaken;
 use App\Application\UndoAction\Error\AlreadyUndone;
 use App\Application\UndoAction\Error\UndoBlocked;
+use App\Application\UnmergeMemories\Error\MergeTakenBack;
+use App\Application\UnmergeMemories\Error\NotAMerge;
 use App\Domain\ChangeLog\Action;
 use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\Memory\InvalidValue;
@@ -31,6 +38,7 @@ final class UserErrors
     /** The input fields named otherwise than the domain's field in camelCase: memories named or pointed at. */
     private const array INPUT_FIELDS = [
         'memory' => 'memoryId',
+        'into' => 'intoId',
         'origin_memory' => 'originMemoryId',
         'happened_in' => 'happenedInId',
         'recorded_in' => 'recordedInId',
@@ -44,6 +52,7 @@ final class UserErrors
     public static function of(
         InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|ReferenceTaken|LeadingReference|LinkToItself
         |AlreadyLinked|FieldLocked|AlreadyDeleted|NotDeleted|MergedAway|AlreadyUndone|UndoBlocked
+        |SameMemory|DifferentKinds|DifferentMinds|BothLed|KeepTheLed|NotAMerge|MergeTakenBack
         |ChangedMeanwhile $error,
     ): array {
         return [match (true) {
@@ -125,6 +134,47 @@ final class UserErrors
                         static fn (Action $action): string => "{$action->id->asString()} ({$action->reason})",
                         $error->by,
                     )) . '.',
+            ],
+            $error instanceof SameMemory => [
+                'path' => null,
+                'code' => 'SAME_MEMORY',
+                'message' => "The memory {$error->memory->asString()} can't be merged into itself.",
+            ],
+            $error instanceof DifferentKinds => [
+                'path' => null,
+                'code' => 'DIFFERENT_KINDS',
+                'message' => "A {$error->keep->value} and a {$error->merge->value} are two kinds: only two memories"
+                    . ' of one kind are merged.',
+            ],
+            $error instanceof DifferentMinds => [
+                'path' => null,
+                'code' => 'DIFFERENT_MINDS',
+                'message' => "The memories {$error->keep->asString()} and {$error->merge->asString()} are in two"
+                    . ' minds: only two memories of one mind are merged.',
+            ],
+            $error instanceof BothLed => [
+                'path' => null,
+                'code' => 'BOTH_LED',
+                'message' => "Both memories are led by the {$error->service} service: they are two things there,"
+                    . ' not one.',
+            ],
+            $error instanceof KeepTheLed => [
+                'path' => null,
+                'code' => 'KEEP_THE_LED',
+                'message' => "Keep the memory {$error->led->asString()}, which the {$error->service} service leads:"
+                    . ' its fields follow the service. Merge the other one into it.',
+            ],
+            $error instanceof NotAMerge => [
+                'path' => null,
+                'code' => 'NOT_A_MERGE',
+                'message' => "The action {$error->action->asString()} is not a merge of two memories: undo it"
+                    . ' instead.',
+            ],
+            $error instanceof MergeTakenBack => [
+                'path' => null,
+                'code' => 'ALREADY_TAKEN_BACK',
+                'message' => "The merge {$error->merge->asString()} was taken back before (undone or unmerged):"
+                    . ' the memory merged away is back.',
             ],
             $error instanceof ChangedMeanwhile => [
                 'path' => null,

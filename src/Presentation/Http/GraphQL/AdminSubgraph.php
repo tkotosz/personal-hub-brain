@@ -16,12 +16,14 @@ use App\Presentation\Http\GraphQL\Fields\CreateBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\DeleteBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\LinkBrainMemoriesMutation;
 use App\Presentation\Http\GraphQL\Fields\MarkBrainReferenceMutation;
+use App\Presentation\Http\GraphQL\Fields\MergeBrainMemoriesMutation;
 use App\Presentation\Http\GraphQL\Fields\RemoveBrainAliasMutation;
 use App\Presentation\Http\GraphQL\Fields\RemoveBrainNoteMutation;
 use App\Presentation\Http\GraphQL\Fields\RemoveBrainReferenceMutation;
 use App\Presentation\Http\GraphQL\Fields\RestoreBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\UndoBrainActionMutation;
 use App\Presentation\Http\GraphQL\Fields\UnlinkBrainMemoriesMutation;
+use App\Presentation\Http\GraphQL\Fields\UnmergeBrainMemoriesMutation;
 use Tkotosz\GraphQLFederation\Subgraph;
 
 use function Safe\file_get_contents;
@@ -55,6 +57,8 @@ final class AdminSubgraph
         private readonly RemoveBrainReferenceMutation $removeBrainReference,
         private readonly MarkBrainReferenceMutation $markBrainReference,
         private readonly AttachBrainFileMutation $attachBrainFile,
+        private readonly MergeBrainMemoriesMutation $mergeBrainMemories,
+        private readonly UnmergeBrainMemoriesMutation $unmergeBrainMemories,
     ) {
     }
 
@@ -95,6 +99,10 @@ final class AdminSubgraph
                     => ($this->markBrainReference)($args),
                 'Mutation.attachBrainFile' => fn (mixed $root, array $args): array
                     => ($this->attachBrainFile)($args),
+                'Mutation.mergeBrainMemories' => fn (mixed $root, array $args): array
+                    => ($this->mergeBrainMemories)($args),
+                'Mutation.unmergeBrainMemories' => fn (mixed $root, array $args): array
+                    => ($this->unmergeBrainMemories)($args),
             ],
         );
     }

@@ -15,31 +15,23 @@ use App\Application\DeleteMemory\Data\MemoryToDelete;
 use App\Application\DeleteMemory\DeleteMemory;
 use App\Application\LinkMemories\Data\LinkToMake;
 use App\Application\LinkMemories\LinkMemories;
+use App\Application\MergeMemories\Data\MemoriesToMerge;
+use App\Application\MergeMemories\Data\Merged;
+use App\Application\MergeMemories\MergeMemories;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
 use App\Application\Shared\Data\ReferenceToAdd;
-use App\Application\Shared\Recorder;
-use App\Domain\ChangeLog\RowChange;
-use App\Domain\ChangeLog\Table;
-use App\Domain\Memory\Id;
 use App\Domain\Memory\Maker;
-use App\Domain\Memory\MemoryStore;
-use App\Domain\Memory\Moment;
-use App\Tests\Support\TestRows;
 use Behat\Behat\Context\Context;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Closure;
-use Psr\Clock\ClockInterface;
 use Turnout\Pipelines;
 use Webmozart\Assert\Assert;
 
 /**
  * Memories a scenario starts with, named by their titles, and what any scenario checks about a
  * memory. Memories are made through CreateMemory, as the owner (or Claude, in its own mind).
- *
- * The merges a scenario starts with are recorded as rows here, as the owner, until MergeMemories
- * is ported: the task porting it switches its `Given` to run it.
  */
 final class MemoriesContext implements Context
 {
@@ -48,9 +40,6 @@ final class MemoriesContext implements Context
         private readonly Named $named,
         private readonly Kept $kept,
         private readonly LastResult $lastResult,
-        private readonly MemoryStore $store,
-        private readonly Recorder $recorder,
-        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -130,22 +119,14 @@ final class MemoriesContext implements Context
         ));
     }
 
-    /** Recorded as rows, as a merge leaves them (its `merged_into` link, the memory deleted), until W7 ports merging. */
     #[Given(':from has been merged into :to')]
     public function hasBeenMergedInto(string $from, string $to): void
     {
-        $memory = $this->kept->memory($from);
-        $before = $memory->toRow();
-        $now = Moment::write($this->clock->now());
-        $into = $this->named->memory($to);
-        $this->setUp([
-            RowChange::add(Table::Links, TestRows::link($this->store->nextId(), $memory->ref, $into, [
-                'type' => 'merged_into',
-                'made_by' => 'owner',
-                'made_at' => $now,
-            ])),
-            RowChange::update(Table::Memories, $before, [...$before, 'deleted_at' => $now]),
-        ]);
+        $merged = $this->pipelines->run(
+            MergeMemories::class,
+            new MemoriesToMerge(new By(Maker::Owner), $this->named->ref($to), $this->named->ref($from), false),
+        );
+        Assert::isInstanceOf($merged, Merged::class, 'Setting up failed: ' . print_r($merged, true));
     }
 
     #[Given(':title has the note :text')]
@@ -226,15 +207,5 @@ final class MemoriesContext implements Context
         Assert::isInstanceOf($result, Recorded::class, 'Setting up failed: ' . print_r($result, true));
 
         return $result->ref;
-    }
-
-    /**
-     * Rows a scenario starts with, recorded as one action of the owner's.
-     *
-     * @param non-empty-list<RowChange> $changes
-     */
-    private function setUp(array $changes): void
-    {
-        Assert::isInstanceOf($this->recorder->record(new By(Maker::Owner), 'set up', $changes), Id::class);
     }
 }
