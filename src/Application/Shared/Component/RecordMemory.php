@@ -30,6 +30,8 @@ final readonly class RecordMemory
             : RowChange::update(Table::Memories, $before, $after);
         $action = $this->recorder->record($memory->by, $memory->reason, [$change]);
 
-        return $action instanceof ChangedMeanwhile ? $action : new Recorded($memory->after->ref->asString(), $action, $memory->after->ref->asString());
+        $ref = $memory->after->ref->asString();
+
+        return $action instanceof ChangedMeanwhile ? $action : new Recorded($ref, $action, $ref);
     }
 }

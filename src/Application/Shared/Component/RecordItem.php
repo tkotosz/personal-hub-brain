@@ -32,6 +32,8 @@ final readonly class RecordItem
         };
         $action = $this->recorder->record($item->by, $item->reason, [$change]);
 
-        return $action instanceof ChangedMeanwhile ? $action : new Recorded($item->item->asString(), $action, $item->memory->asString());
+        return $action instanceof ChangedMeanwhile
+            ? $action
+            : new Recorded($item->item->asString(), $action, $item->memory->asString());
     }
 }
