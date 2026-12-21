@@ -10,7 +10,7 @@ use function Safe\preg_match;
 
 /**
  * Whose mail a filter rule is about: one address (`a@example.com`), or every address at one host
- * (`@example.com`, the full host: `mail.example.com` is another host). Kept in lower case, compared
+ * (`@example.com`, which covers the hosts below it too: `mail.example.com`). Kept in lower case, compared
  * without regard to case.
  */
 final readonly class SenderPattern

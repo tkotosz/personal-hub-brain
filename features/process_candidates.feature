@@ -9,7 +9,7 @@ Feature: Process candidates
     - Only the kind's leading service (the activities service, for activities) changes the memory's fields; any service refreshes its reference's small copy and adds its aliases.
     - The title follows the leading service only when the service's own title changed since the reference's small copy, so a rename made in the brain stays until the service renames it again.
     - A deletion of a record no memory holds is forgotten. A record whose memory was deleted waits for an answer.
-    - Otherwise the owner's filter rules decide, the newest first: by service and kind, for mail by sender (an address, or every address at a host) and a part of the subject.
+    - Otherwise the owner's filter rules decide, the narrowest that applies, then the oldest: by service and kind, for mail by sender (an address, or every address at a host and the hosts below it) and a part of the subject.
     - Then the code's own rule: every activity the activities service proposes is kept.
     - When nothing decides, the candidate is held, with keep and forget as the choices.
     - A newer proposal of a record settles its older held one, forgotten as superseded.
