@@ -87,9 +87,10 @@ recorded, to undo it by; null when nothing needed to change or it was refused) a
 (`path`, `code`, `message`; the refusals). Undo answers `actionId` and `undone`. A merge answers
 `summary`, what it moves or drops.
 
-Every change is one action of whoever asked, the owner or Claude, with a `reason` and a `context`
-(where it was made). The gateway says who asked; the input never does. The action is in the
-change log and can be undone.
+Every change is one action of whoever asked, with a `reason` and a `context` (where it was
+made). Who asked comes from the caller the gateways name, never from the input; until the
+gateways forward the calling client, every change through the API is the owner's. The action is
+in the change log and can be undone.
 
 ## Tools for Claude
 
@@ -128,7 +129,8 @@ reference or alias is on, or either end of a link. A merge touches both memories
 
 - `brain.memory.created`, `brain.memory.changed`, `brain.memory.deleted`,
   `brain.memory.restored`, `brain.memory.merged`.
-- The data is `id`, `mind`, `kind`, `actionId` and `madeBy` (`owner` or `claude`). A merged
+- The data is `id`, `mind`, `kind`, `actionId` and `madeBy` (`owner`, `claude`, `automations` or
+  `system`: whoever made the change, so an automation can skip its own). A merged
   memory's event also gives `intoId`, the memory it went into.
 
 Search documents: only the owner's memories, and only those, go to the search service.
