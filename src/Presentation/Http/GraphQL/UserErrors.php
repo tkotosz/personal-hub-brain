@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http\GraphQL;
 
+use App\Application\AddAlias\Error\AliasTaken;
 use App\Application\LinkMemories\Error\AlreadyLinked;
 use App\Application\LinkMemories\Error\LinkToItself;
 use App\Application\Shared\Error\MemoryIsDeleted;
@@ -18,8 +19,9 @@ use App\Domain\Memory\InvalidValue;
  */
 final class UserErrors
 {
-    /** The input fields named otherwise than the domain's field in camelCase: memories pointed at. */
+    /** The input fields named otherwise than the domain's field in camelCase: memories named or pointed at. */
     private const array INPUT_FIELDS = [
+        'memory' => 'memoryId',
         'origin_memory' => 'originMemoryId',
         'happened_in' => 'happenedInId',
         'recorded_in' => 'recordedInId',
@@ -31,7 +33,7 @@ final class UserErrors
 
     /** @return list<array{path: list<string>|null, code: string, message: string}> */
     public static function of(
-        InvalidValue|NotFound|MemoryIsDeleted|LinkToItself|AlreadyLinked|ChangedMeanwhile $error,
+        InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|LinkToItself|AlreadyLinked|ChangedMeanwhile $error,
     ): array {
         return [match (true) {
             $error instanceof InvalidValue => [
@@ -49,6 +51,11 @@ final class UserErrors
                 'code' => 'MEMORY_DELETED',
                 'message' => "The memory {$error->memory->asString()} is deleted: nothing of it changes until it is"
                     . ' restored.',
+            ],
+            $error instanceof AliasTaken => [
+                'path' => ['input', 'alias'],
+                'code' => 'ALIAS_TAKEN',
+                'message' => "The memory is already called \"{$error->alias}\" ({$error->existing->asString()}).",
             ],
             $error instanceof LinkToItself => [
                 'path' => null,

@@ -8,7 +8,7 @@ use App\Application\LinkMemories\Component\MakeLink;
 use App\Application\LinkMemories\Data\LinkToMake;
 use App\Application\LinkMemories\Error\AlreadyLinked;
 use App\Application\LinkMemories\Error\LinkToItself;
-use App\Application\Shared\Component\RecordLink;
+use App\Application\Shared\Component\RecordItem;
 use App\Application\Shared\Data\Recorded;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
@@ -25,6 +25,6 @@ final readonly class LinkMemories
     {
         return Pipeline::for(LinkToMake::class, 'Link two memories')
             ->pipe(MakeLink::class)
-            ->pipe(RecordLink::class);
+            ->pipe(RecordItem::class);
     }
 }

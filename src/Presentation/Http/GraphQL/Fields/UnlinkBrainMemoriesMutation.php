@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Presentation\Http\GraphQL\Fields;
 
 use App\Application\Shared\Data\Recorded;
+use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
 use App\Application\UnlinkMemories\Data\LinkToRemove;
 use App\Application\UnlinkMemories\UnlinkMemories;
@@ -39,12 +40,13 @@ final readonly class UnlinkBrainMemoriesMutation
 
         return match (true) {
             $recorded instanceof Recorded => [
-                'memory' => $this->shapes->memoryAt($recorded->ref),
+                'memory' => $this->shapes->memoryAt($recorded->memory),
                 'actionId' => $recorded->action?->asString(),
                 'userErrors' => [],
             ],
             $recorded instanceof InvalidValue,
             $recorded instanceof NotFound,
+            $recorded instanceof MemoryIsDeleted,
             $recorded instanceof ChangedMeanwhile => [
                 'memory' => null,
                 'actionId' => null,

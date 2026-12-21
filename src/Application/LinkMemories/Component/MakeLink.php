@@ -7,10 +7,11 @@ namespace App\Application\LinkMemories\Component;
 use App\Application\LinkMemories\Data\LinkToMake;
 use App\Application\LinkMemories\Error\AlreadyLinked;
 use App\Application\LinkMemories\Error\LinkToItself;
-use App\Application\Shared\Data\LinkToRecord;
+use App\Application\Shared\Data\ItemToRecord;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
 use App\Application\Shared\Memories;
+use App\Domain\ChangeLog\Table;
 use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\ItemRef;
 use App\Domain\Memory\Link;
@@ -33,7 +34,7 @@ final readonly class MakeLink
 
     public function __invoke(
         LinkToMake $make,
-    ): LinkToRecord|InvalidValue|NotFound|MemoryIsDeleted|LinkToItself|AlreadyLinked {
+    ): ItemToRecord|InvalidValue|NotFound|MemoryIsDeleted|LinkToItself|AlreadyLinked {
         $from = $this->memories->live($make->from, 'from');
         if (!$from instanceof Memory) {
             return $from;
@@ -67,10 +68,14 @@ final readonly class MakeLink
             return new AlreadyLinked(new ItemRef($existing->mind, $existing->id));
         }
 
-        return LinkToRecord::add(
+        return new ItemToRecord(
             $make->by,
             "link \"{$from->title}\" {$link->type->value} \"{$to->title}\"",
-            $link,
+            Table::Links,
+            new ItemRef($link->mind, $link->id),
+            $from->ref,
+            null,
+            $link->toRow(),
         );
     }
 }

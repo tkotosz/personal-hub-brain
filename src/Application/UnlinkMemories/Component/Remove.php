@@ -4,45 +4,41 @@ declare(strict_types=1);
 
 namespace App\Application\UnlinkMemories\Component;
 
-use App\Application\Shared\Data\LinkToRecord;
+use App\Application\Shared\Data\ItemToRecord;
+use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
-use App\Application\Shared\Memories;
+use App\Application\Shared\Items;
 use App\Application\UnlinkMemories\Data\LinkToRemove;
+use App\Domain\ChangeLog\Table;
 use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\ItemRef;
-use App\Domain\Memory\Memory;
-use App\Domain\Memory\MemoryRef;
-use App\Domain\Memory\MemoryStore;
+use App\Domain\Memory\Link;
+use RuntimeException;
 
-/** The link, to remove; a memory at either end may be deleted. */
+/** The link, to remove, from a memory that is not deleted; the memories at its ends stay. */
 final readonly class Remove
 {
-    public function __construct(private MemoryStore $store, private Memories $memories)
+    public function __construct(private Items $items)
     {
     }
 
-    public function __invoke(LinkToRemove $remove): LinkToRecord|InvalidValue|NotFound
+    /** @throws RuntimeException the store is down */
+    public function __invoke(LinkToRemove $remove): ItemToRecord|InvalidValue|NotFound|MemoryIsDeleted
     {
-        $ref = ItemRef::from($remove->link, 'link');
-        if ($ref instanceof InvalidValue) {
-            return $ref;
-        }
-        $link = $this->store->link($ref->mind, $ref->id);
-        if ($link === null) {
-            return new NotFound('link', $remove->link);
+        $link = $this->items->link($remove->link);
+        if (!$link instanceof Link) {
+            return $link;
         }
 
-        return LinkToRecord::remove(
+        return new ItemToRecord(
             $remove->by,
-            "unlink \"{$this->titleOf($link->from)}\" {$link->type->value} \"{$this->titleOf($link->to)}\"",
-            $link,
+            "unlink \"{$this->items->titleOf($link->from)}\" {$link->type->value} "
+            . "\"{$this->items->titleOf($link->to)}\"",
+            Table::Links,
+            new ItemRef($link->mind, $link->id),
+            $link->from,
+            $link->toRow(),
+            null,
         );
-    }
-
-    private function titleOf(MemoryRef $ref): string
-    {
-        $memory = $this->memories->any($ref->asString());
-
-        return $memory instanceof Memory ? $memory->title : $ref->asString();
     }
 }

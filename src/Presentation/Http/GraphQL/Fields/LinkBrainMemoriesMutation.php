@@ -45,7 +45,7 @@ final readonly class LinkBrainMemoriesMutation
 
         return match (true) {
             $recorded instanceof Recorded => [
-                'memory' => $this->shapes->memoryAt($recorded->ref),
+                'memory' => $this->shapes->memoryAt($recorded->memory),
                 'actionId' => $recorded->action?->asString(),
                 'userErrors' => [],
             ],
