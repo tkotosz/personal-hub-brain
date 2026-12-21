@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Application\ListNotes\ReadModel\ListedNotes;
+use App\Domain\Memory\MemoryStore;
 use App\Domain\Notes;
 use App\Infrastructure\Events\CorrelationIdExtension;
 use App\Infrastructure\Postgres\Connection;
+use App\Infrastructure\Postgres\PostgresMemoryStore;
 use App\Infrastructure\Postgres\PostgresNotes;
 use App\Presentation\Cli\Cli;
 use App\Presentation\Http\Api;
@@ -55,6 +57,9 @@ return [
     AMQPChannel::class => static fn (Container $c): AMQPChannel => AmqpUrl::channel(
         $required($c, 'MESSAGE_BROKER_URL'),
     ),
+
+    // the memories and the change log, in PostgreSQL
+    MemoryStore::class => PostgresMemoryStore::class,
 
     // the example's notes, kept and read in PostgreSQL
     Notes::class => PostgresNotes::class,

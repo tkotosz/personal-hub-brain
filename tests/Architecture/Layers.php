@@ -6,11 +6,16 @@ namespace App\Tests\Architecture;
 
 use App\Application\ListNotes\ReadModel\ListedNotes;
 use App\Application\ListNotes\ReadModel\NotePage;
+use BackedEnum;
 use DateTimeImmutable;
 use DateTimeZone;
+use Exception;
 use InvalidArgumentException;
+use JsonException;
+use LogicException;
 use PDO;
 use PDOException;
+use PDOStatement;
 use PHPat\Selector\Selector;
 use PHPat\Test\Builder\Rule;
 use PHPat\Test\PHPat;
@@ -38,7 +43,15 @@ final class Layers
                 Selector::inNamespace('App\Domain'),
                 Selector::inNamespace('Tkotosz\NoThrow'),
                 Selector::classname(RuntimeException::class),
+                Selector::classname(LogicException::class),
+                // the enums' own interface (Kind::tryFrom())
+                Selector::classname(BackedEnum::class),
+                // moments read and written (Moment), shapes read from GeoJSON (Shape)
                 Selector::classname(DateTimeImmutable::class),
+                Selector::classname(DateTimeZone::class),
+                Selector::classname(Exception::class),
+                Selector::classname(JsonException::class),
+                Selector::inNamespace('Safe'),
                 // a value that can't be made (InvalidText) is a domain error, as the pipeline knows them
                 Selector::classname(DomainError::class),
             )
@@ -79,6 +92,10 @@ final class Layers
                 // the database, the events it records with a change, the request's correlation id
                 Selector::classname(PDO::class),
                 Selector::classname(PDOException::class),
+                Selector::classname(PDOStatement::class),
+                Selector::classname(JsonException::class),
+                // the time new ids are made at (PostgresMemoryStore::nextId)
+                Selector::classname(ClockInterface::class),
                 Selector::inNamespace('Tkotosz\CloudEventsOutbox'),
                 Selector::inNamespace('PersonalHub\Sdk\Correlation'),
                 Selector::inNamespace('Safe'),

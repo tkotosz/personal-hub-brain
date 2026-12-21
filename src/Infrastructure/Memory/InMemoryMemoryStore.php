@@ -1,0 +1,281 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Memory;
+
+use App\Domain\ChangeLog\Action;
+use App\Domain\ChangeLog\ChangedMeanwhile;
+use App\Domain\ChangeLog\RecordedAction;
+use App\Domain\ChangeLog\RowKey;
+use App\Domain\ChangeLog\Table;
+use App\Domain\Memory\Alias;
+use App\Domain\Memory\Id;
+use App\Domain\Memory\InvalidValue;
+use App\Domain\Memory\Kind;
+use App\Domain\Memory\Link;
+use App\Domain\Memory\LinkType;
+use App\Domain\Memory\Memory;
+use App\Domain\Memory\MemoryRef;
+use App\Domain\Memory\MemoryStore;
+use App\Domain\Memory\Mind;
+use App\Domain\Memory\Note;
+use App\Domain\Memory\Reference;
+use DateTimeImmutable;
+use RuntimeException;
+
+/**
+ * The memory store in memory, for the tests: the same rows and change log a database keeps, in
+ * arrays. Its ids are counted, so a test knows them: the first made ends in 1, the next in 2.
+ */
+final class InMemoryMemoryStore implements MemoryStore
+{
+    /** @var array<string, array<string, array<string, array<string, mixed>>>> each table's rows, by mind and id */
+    private array $rows = [];
+
+    /** @var list<RecordedAction> every action recorded, oldest first */
+    private array $log = [];
+
+    /** @var array<string, Id> the undo that took each action back, by the action's id */
+    private array $undoneBy = [];
+
+    /** @var int<0, max> */
+    private int $made = 0;
+
+    public function nextId(): Id
+    {
+        $this->made++;
+        $id = Id::from(sprintf('00000000-0000-7000-8000-%012d', $this->made));
+
+        return $id instanceof Id ? $id : throw new RuntimeException('Cannot make an id.');
+    }
+
+    public function memory(MemoryRef $ref): ?Memory
+    {
+        $row = $this->row(Table::Memories, $ref->mind, $ref->id);
+
+        return $row === null ? null : self::made(Memory::fromRow($row));
+    }
+
+    public function startingBetween(Mind $mind, Kind $kind, DateTimeImmutable $from, DateTimeImmutable $to): array
+    {
+        /** @var list<array{DateTimeImmutable, Memory}> $found each with its start */
+        $found = [];
+        foreach ($this->rows[Table::Memories->value][$mind->value] ?? [] as $row) {
+            $memory = self::made(Memory::fromRow($row));
+            $start = $memory->happenedAt?->from;
+            $within = $start !== null && $start >= $from && $start <= $to;
+            if ($within && $memory->kind === $kind && !$memory->isDeleted()) {
+                $found[] = [$start, $memory];
+            }
+        }
+        usort($found, static fn (array $a, array $b): int => $a[0] <=> $b[0]
+            ?: strcmp($a[1]->ref->id->asString(), $b[1]->ref->id->asString()));
+
+        return array_column($found, 1);
+    }
+
+    public function note(Mind $mind, Id $id): ?Note
+    {
+        $row = $this->row(Table::Notes, $mind, $id);
+
+        return $row === null ? null : self::made(Note::fromRow($row));
+    }
+
+    public function reference(Mind $mind, Id $id): ?Reference
+    {
+        $row = $this->row(Table::References, $mind, $id);
+
+        return $row === null ? null : self::made(Reference::fromRow($row));
+    }
+
+    public function referenceAt(string $address): ?Reference
+    {
+        foreach ($this->all(Table::References) as $row) {
+            if ($row['address'] === $address) {
+                return self::made(Reference::fromRow($row));
+            }
+        }
+
+        return null;
+    }
+
+    public function referencesOf(MemoryRef $memory): array
+    {
+        $references = [];
+        foreach ($this->rowsOf(Table::References, $memory) as $row) {
+            $references[] = self::made(Reference::fromRow($row));
+        }
+        usort($references, static fn (Reference $a, Reference $b): int => $a->addedAt <=> $b->addedAt
+            ?: strcmp($a->id->asString(), $b->id->asString()));
+
+        return $references;
+    }
+
+    public function alias(Mind $mind, Id $id): ?Alias
+    {
+        $row = $this->row(Table::Aliases, $mind, $id);
+
+        return $row === null ? null : self::made(Alias::fromRow($row));
+    }
+
+    public function aliasesOf(MemoryRef $memory): array
+    {
+        $aliases = [];
+        foreach ($this->rowsOf(Table::Aliases, $memory) as $row) {
+            $aliases[] = self::made(Alias::fromRow($row));
+        }
+        usort($aliases, static fn (Alias $a, Alias $b): int => strcmp($a->name, $b->name));
+
+        return $aliases;
+    }
+
+    public function link(Mind $mind, Id $id): ?Link
+    {
+        $row = $this->row(Table::Links, $mind, $id);
+
+        return $row === null ? null : self::made(Link::fromRow($row));
+    }
+
+    public function linkBetween(MemoryRef $from, MemoryRef $to, LinkType $type): ?Link
+    {
+        foreach ($this->all(Table::Links) as $row) {
+            $link = self::made(Link::fromRow($row));
+            if ($link->from->equals($from) && $link->to->equals($to) && $link->type === $type) {
+                return $link;
+            }
+        }
+
+        return null;
+    }
+
+    public function record(Action $action, array $changes): ?ChangedMeanwhile
+    {
+        $changed = [];
+        foreach ($changes as $change) {
+            if (!$change->expects($this->row($change->key->table, $change->key->mind, $change->key->id))) {
+                $changed[] = $change->key;
+            }
+        }
+        if ($changed !== []) {
+            return new ChangedMeanwhile($changed);
+        }
+        foreach ($changes as $change) {
+            $key = $change->key;
+            if ($change->after === null) {
+                unset($this->rows[$key->table->value][$key->mind->value][$key->id->asString()]);
+            } else {
+                $this->rows[$key->table->value][$key->mind->value][$key->id->asString()] = $change->after;
+            }
+        }
+        $this->log[] = new RecordedAction($action, $changes, null);
+        if ($action->undoes !== null) {
+            $this->undoneBy[$action->undoes->asString()] = $action->id;
+        }
+
+        return null;
+    }
+
+    public function recorded(Id $action): ?RecordedAction
+    {
+        foreach ($this->log as $recorded) {
+            if ($recorded->action->id->equals($action)) {
+                return new RecordedAction(
+                    $recorded->action,
+                    $recorded->changes,
+                    $this->undoneBy[$action->asString()] ?? null,
+                );
+            }
+        }
+
+        return null;
+    }
+
+    public function laterActionsChanging(Id $after, array $rows): array
+    {
+        $later = [];
+        $past = false;
+        foreach ($this->log as $recorded) {
+            if ($past && self::changesAny($recorded, $rows)) {
+                $later[] = $recorded->action;
+            }
+            $past = $past || $recorded->action->id->equals($after);
+        }
+
+        return $later;
+    }
+
+    public function rowsPointingAt(MemoryRef $memory): array
+    {
+        $rows = [];
+        foreach ([Table::Notes, Table::References, Table::Aliases] as $table) {
+            foreach ($this->rowsOf($table, $memory) as $row) {
+                $rows[] = RowKey::of($table, $row);
+            }
+        }
+        foreach ($this->all(Table::Links) as $row) {
+            $link = self::made(Link::fromRow($row));
+            if ($link->from->equals($memory) || $link->to->equals($memory)) {
+                $rows[] = RowKey::of(Table::Links, $row);
+            }
+        }
+        foreach ($this->all(Table::Memories) as $row) {
+            if (self::made(Memory::fromRow($row))->pointsAt($memory)) {
+                $rows[] = RowKey::of(Table::Memories, $row);
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function row(Table $table, Mind $mind, Id $id): ?array
+    {
+        return $this->rows[$table->value][$mind->value][$id->asString()] ?? null;
+    }
+
+    /** @return list<array<string, mixed>> every row of the table, in both minds */
+    private function all(Table $table): array
+    {
+        return array_merge(...array_values(array_map(array_values(...), $this->rows[$table->value] ?? [])));
+    }
+
+    /** @return list<array<string, mixed>> the rows of a note, reference or alias table that belong to the memory */
+    private function rowsOf(Table $table, MemoryRef $memory): array
+    {
+        $rows = [];
+        foreach ($this->all($table) as $row) {
+            if ($row['mind'] === $memory->mind->value && $row['memory_id'] === $memory->id->asString()) {
+                $rows[] = $row;
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @param list<RowKey> $rows */
+    private static function changesAny(RecordedAction $recorded, array $rows): bool
+    {
+        foreach ($recorded->changes as $change) {
+            foreach ($rows as $row) {
+                if ($change->key->equals($row)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @template T of object
+     * @param T|InvalidValue $made
+     * @return T
+     */
+    private static function made(object $made): object
+    {
+        return $made instanceof InvalidValue
+            ? throw new RuntimeException("A row kept in memory is not valid: {$made->field} {$made->problem}")
+            : $made;
+    }
+}

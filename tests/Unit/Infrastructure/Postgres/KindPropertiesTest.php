@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Infrastructure\Postgres;
 
+use App\Domain\Memory\Kind;
 use App\Tests\Support\TestDatabase;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use stdClass;
+
+use function Safe\json_decode;
 
 /**
  * The kinds of memory and the properties the database takes for each (`brain_properties_valid`,
- * migrations/003-memory-store.sql), on the tests' own database.
+ * migrations/003-memory-store.sql), on the tests' own database; and `Kind` takes the same ones.
  */
 final class KindPropertiesTest extends TestCase
 {
@@ -87,5 +91,19 @@ final class KindPropertiesTest extends TestCase
         $statement->execute([$kind, $properties]);
 
         self::assertSame($valid ? 1 : 0, $statement->fetchColumn());
+    }
+
+    #[DataProvider('properties')]
+    public function testKindTakesWhatTheDatabaseTakes(string $kind, string $properties, bool $valid): void
+    {
+        $object = json_decode($properties);
+        $known = Kind::tryFrom($kind);
+        /** @var array<string, mixed> $decoded */
+        $decoded = json_decode($properties, true);
+
+        self::assertSame(
+            $valid,
+            $known !== null && $object instanceof stdClass && $known->propertiesProblem($decoded) === null,
+        );
     }
 }
