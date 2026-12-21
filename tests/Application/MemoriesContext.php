@@ -6,6 +6,8 @@ namespace App\Tests\Application;
 
 use App\Application\CreateMemory\CreateMemory;
 use App\Application\CreateMemory\Data\NewMemory;
+use App\Application\DeleteMemory\Data\MemoryToDelete;
+use App\Application\DeleteMemory\DeleteMemory;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
 use App\Application\Shared\Recorder;
@@ -29,9 +31,9 @@ use Webmozart\Assert\Assert;
  * Memories a scenario starts with, named by their titles, and what any scenario checks about a
  * memory. Memories are made through CreateMemory, as the owner (or Claude, in its own mind).
  *
- * The notes, references, aliases, links and deletions a scenario starts with are recorded as rows
+ * The notes, references, aliases and links a scenario starts with are recorded as rows
  * here, as the owner, until the use case that makes each is ported (AddNote, AddReference,
- * AddAlias, LinkMemories, DeleteMemory): the task porting one switches its `Given` to run it.
+ * AddAlias, LinkMemories): the task porting one switches its `Given` to run it.
  */
 final class MemoriesContext implements Context
 {
@@ -116,13 +118,10 @@ final class MemoriesContext implements Context
     #[Given(':title has been deleted')]
     public function hasBeenDeleted(string $title): void
     {
-        $memory = $this->kept->memory($title);
-        $before = $memory->toRow();
-        $this->setUp([RowChange::update(
-            Table::Memories,
-            $before,
-            [...$before, 'deleted_at' => Moment::write($this->clock->now())],
-        )]);
+        $this->done(fn (): mixed => $this->pipelines->run(
+            DeleteMemory::class,
+            new MemoryToDelete(new By(Maker::Owner), $this->named->ref($title)),
+        ));
     }
 
     #[Given(':title has the note :text')]
