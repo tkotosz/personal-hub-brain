@@ -14,6 +14,7 @@ use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\Memory\InvalidValue;
 use App\Presentation\Http\GraphQL\Arguments;
 use App\Presentation\Http\GraphQL\Caller;
+use App\Presentation\Http\GraphQL\Client;
 use App\Presentation\Http\GraphQL\Shapes;
 use App\Presentation\Http\GraphQL\UserErrors;
 use RuntimeException;
@@ -31,11 +32,11 @@ final readonly class RestoreBrainMemoryMutation
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
-    public function __invoke(array $args): array
+    public function __invoke(array $args, Client $client): array
     {
         $input = Arguments::input($args);
         $recorded = $this->pipelines->run(RestoreMemory::class, new MemoryToRestore(
-            $this->caller->by(Arguments::string($input, 'context'), Arguments::string($input, 'reason')),
+            $this->caller->by($client, Arguments::string($input, 'context'), Arguments::string($input, 'reason')),
             Arguments::string($input, 'memoryId') ?? '',
         ));
 

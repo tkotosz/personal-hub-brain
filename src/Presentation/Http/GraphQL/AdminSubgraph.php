@@ -72,41 +72,49 @@ final class AdminSubgraph
                 'Query.brainSearch' => fn (mixed $root, array $args): array => ($this->brainSearch)($args),
                 'Query.brainMemory' => fn (mixed $root, array $args): ?array => ($this->brainMemory)($args),
                 'Query.brainActions' => fn (mixed $root, array $args): array => ($this->brainActions)($args),
-                'Mutation.createBrainMemory' => fn (mixed $root, array $args): array
-                    => ($this->createBrainMemory)($args),
-                'Mutation.changeBrainMemory' => fn (mixed $root, array $args): array
-                    => ($this->changeBrainMemory)($args),
-                'Mutation.deleteBrainMemory' => fn (mixed $root, array $args): array
-                    => ($this->deleteBrainMemory)($args),
-                'Mutation.restoreBrainMemory' => fn (mixed $root, array $args): array
-                    => ($this->restoreBrainMemory)($args),
-                'Mutation.undoBrainAction' => fn (mixed $root, array $args): array
-                    => ($this->undoBrainAction)($args),
-                'Mutation.addBrainNote' => fn (mixed $root, array $args): array => ($this->addBrainNote)($args),
-                'Mutation.changeBrainNote' => fn (mixed $root, array $args): array
-                    => ($this->changeBrainNote)($args),
-                'Mutation.removeBrainNote' => fn (mixed $root, array $args): array
-                    => ($this->removeBrainNote)($args),
-                'Mutation.addBrainAlias' => fn (mixed $root, array $args): array => ($this->addBrainAlias)($args),
-                'Mutation.removeBrainAlias' => fn (mixed $root, array $args): array
-                    => ($this->removeBrainAlias)($args),
-                'Mutation.linkBrainMemories' => fn (mixed $root, array $args): array
-                    => ($this->linkBrainMemories)($args),
-                'Mutation.unlinkBrainMemories' => fn (mixed $root, array $args): array
-                    => ($this->unlinkBrainMemories)($args),
-                'Mutation.addBrainReference' => fn (mixed $root, array $args): array
-                    => ($this->addBrainReference)($args),
-                'Mutation.removeBrainReference' => fn (mixed $root, array $args): array
-                    => ($this->removeBrainReference)($args),
-                'Mutation.markBrainReference' => fn (mixed $root, array $args): array
-                    => ($this->markBrainReference)($args),
-                'Mutation.attachBrainFile' => fn (mixed $root, array $args): array
-                    => ($this->attachBrainFile)($args),
-                'Mutation.mergeBrainMemories' => fn (mixed $root, array $args): array
-                    => ($this->mergeBrainMemories)($args),
-                'Mutation.unmergeBrainMemories' => fn (mixed $root, array $args): array
-                    => ($this->unmergeBrainMemories)($args),
+                'Mutation.createBrainMemory' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->createBrainMemory)($args, self::client($context)),
+                'Mutation.changeBrainMemory' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->changeBrainMemory)($args, self::client($context)),
+                'Mutation.deleteBrainMemory' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->deleteBrainMemory)($args, self::client($context)),
+                'Mutation.restoreBrainMemory' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->restoreBrainMemory)($args, self::client($context)),
+                'Mutation.undoBrainAction' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->undoBrainAction)($args, self::client($context)),
+                'Mutation.addBrainNote' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->addBrainNote)($args, self::client($context)),
+                'Mutation.changeBrainNote' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->changeBrainNote)($args, self::client($context)),
+                'Mutation.removeBrainNote' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->removeBrainNote)($args, self::client($context)),
+                'Mutation.addBrainAlias' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->addBrainAlias)($args, self::client($context)),
+                'Mutation.removeBrainAlias' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->removeBrainAlias)($args, self::client($context)),
+                'Mutation.linkBrainMemories' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->linkBrainMemories)($args, self::client($context)),
+                'Mutation.unlinkBrainMemories' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->unlinkBrainMemories)($args, self::client($context)),
+                'Mutation.addBrainReference' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->addBrainReference)($args, self::client($context)),
+                'Mutation.removeBrainReference' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->removeBrainReference)($args, self::client($context)),
+                'Mutation.markBrainReference' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->markBrainReference)($args, self::client($context)),
+                'Mutation.attachBrainFile' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->attachBrainFile)($args, self::client($context)),
+                'Mutation.mergeBrainMemories' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->mergeBrainMemories)($args, self::client($context)),
+                'Mutation.unmergeBrainMemories' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->unmergeBrainMemories)($args, self::client($context)),
             ],
         );
+    }
+
+    /** The client the request comes from, which `ExecuteAdmin` gives as GraphQL's context. */
+    private static function client(mixed $context): Client
+    {
+        return $context instanceof Client ? $context : Client::named(null);
     }
 }

@@ -101,7 +101,9 @@ case copies its shape.
   shape) and `Infrastructure/Memory/InMemory<Name>` over `InMemoryMemoryStore::table()`, both
   wired (`config/services.php`, `tests/TestContainer.php`) and tested by one contract test.
 - Who acts comes from `Presentation/Http/GraphQL/Caller`, never from the request's arguments:
-  the owner until the gateways forward the calling client.
+  from the `x-hub-client` header the gateways send (`claude`, `automations`; `admin-app`, an unknown
+  value or none is the owner). The client travels with the request (GraphQL context, given to each
+  mutation), never stored on a shared service: FrankenPHP serves many requests in one process.
 - Each GraphQL field is a class in `Presentation/Http/GraphQL/Fields/` (`<Field>Query`,
   `<Field>Mutation`), given to `AdminSubgraph` and listed in its resolvers. Arguments are read
   with `Arguments`, values shaped with `Shapes`, domain errors answered with `UserErrors`. Types

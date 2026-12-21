@@ -15,6 +15,7 @@ use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\Memory\InvalidValue;
 use App\Presentation\Http\GraphQL\Arguments;
 use App\Presentation\Http\GraphQL\Caller;
+use App\Presentation\Http\GraphQL\Client;
 use App\Presentation\Http\GraphQL\Shapes;
 use App\Presentation\Http\GraphQL\UserErrors;
 use RuntimeException;
@@ -32,11 +33,11 @@ final readonly class LinkBrainMemoriesMutation
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
-    public function __invoke(array $args): array
+    public function __invoke(array $args, Client $client): array
     {
         $input = Arguments::input($args);
         $recorded = $this->pipelines->run(LinkMemories::class, new LinkToMake(
-            $this->caller->by(Arguments::string($input, 'context'), Arguments::string($input, 'reason')),
+            $this->caller->by($client, Arguments::string($input, 'context'), Arguments::string($input, 'reason')),
             Arguments::string($input, 'fromId') ?? '',
             Arguments::string($input, 'toId') ?? '',
             Arguments::enum($input, 'type') ?? '',

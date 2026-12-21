@@ -88,9 +88,10 @@ recorded, to undo it by; null when nothing needed to change or it was refused) a
 `summary`, what it moves or drops.
 
 Every change is one action of whoever asked, with a `reason` and a `context` (where it was
-made). Who asked comes from the caller the gateways name, never from the input; until the
-gateways forward the calling client, every change through the API is the owner's. The action is
-in the change log and can be undone.
+made). Who asked comes from the `x-hub-client` header the gateways send, never from the input:
+`claude` is Claude's, `automations` the automations service's; `admin-app`, any other value or
+no header is the owner's. The brain checks no tokens: it trusts the platform network, where only
+the gateways and the automations app call it. The action is in the change log and can be undone.
 
 ## Tools for Claude
 

@@ -15,6 +15,7 @@ use App\Domain\Memory\InvalidValue;
 use App\Presentation\Http\GraphQL\ActionShapes;
 use App\Presentation\Http\GraphQL\Arguments;
 use App\Presentation\Http\GraphQL\Caller;
+use App\Presentation\Http\GraphQL\Client;
 use App\Presentation\Http\GraphQL\UserErrors;
 use RuntimeException;
 use Turnout\Pipeline\BrokenPipe;
@@ -31,11 +32,11 @@ final readonly class UndoBrainActionMutation
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
-    public function __invoke(array $args): array
+    public function __invoke(array $args, Client $client): array
     {
         $input = Arguments::input($args);
         $undone = $this->pipelines->run(UndoAction::class, new ActionToUndo(
-            $this->caller->by(Arguments::string($input, 'context'), Arguments::string($input, 'reason')),
+            $this->caller->by($client, Arguments::string($input, 'context'), Arguments::string($input, 'reason')),
             Arguments::string($input, 'actionId') ?? '',
         ));
 
