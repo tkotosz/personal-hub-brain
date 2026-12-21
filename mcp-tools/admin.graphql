@@ -1,0 +1,19 @@
+# The service's tools for Claude (personal-hub contract/mcp-tools.md): one named operation per
+# tool; inputs come from the variables, descriptions from the directive and the schema.
+
+query BrainListNotes($first: Int = 20, $after: String)
+@mcpTool(name: "brain_list_notes", description: "Lists the example's notes, newest first. Page with `after` = the previous page's endCursor.") {
+  brainNotes(first: $first, after: $after) {
+    nodes { id text createdAt acknowledgedAt }
+    pageInfo { hasNextPage endCursor }
+    totalCount
+  }
+}
+
+mutation BrainCreateNote($text: String!)
+@mcpTool(name: "brain_create_note", description: "Writes a note (1 to 500 characters). userErrors explains a refused text.") {
+  createBrainNote(input: { text: $text }) {
+    note { id text createdAt }
+    userErrors { path code message }
+  }
+}
