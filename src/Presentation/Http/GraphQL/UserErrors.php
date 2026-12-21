@@ -14,6 +14,7 @@ use App\Application\MergeMemories\Error\DifferentKinds;
 use App\Application\MergeMemories\Error\DifferentMinds;
 use App\Application\MergeMemories\Error\KeepTheLed;
 use App\Application\MergeMemories\Error\SameMemory;
+use App\Application\ProposeMemory\Error\ProposalIdTaken;
 use App\Application\RemoveReference\Error\LeadingReference;
 use App\Application\RestoreMemory\Error\MergedAway;
 use App\Application\RestoreMemory\Error\NotDeleted;
@@ -53,7 +54,7 @@ final class UserErrors
         InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|ReferenceTaken|LeadingReference|LinkToItself
         |AlreadyLinked|FieldLocked|AlreadyDeleted|NotDeleted|MergedAway|AlreadyUndone|UndoBlocked
         |SameMemory|DifferentKinds|DifferentMinds|BothLed|KeepTheLed|NotAMerge|MergeTakenBack
-        |ChangedMeanwhile $error,
+        |ProposalIdTaken|ChangedMeanwhile $error,
     ): array {
         return [match (true) {
             $error instanceof InvalidValue => [
@@ -175,6 +176,11 @@ final class UserErrors
                 'code' => 'ALREADY_TAKEN_BACK',
                 'message' => "The merge {$error->merge->asString()} was taken back before (undone or unmerged):"
                     . ' the memory merged away is back.',
+            ],
+            $error instanceof ProposalIdTaken => [
+                'path' => ['input', 'proposalId'],
+                'code' => 'PROPOSAL_ID_TAKEN',
+                'message' => "The proposal id \"{$error->proposalId}\" was already used with other contents.",
             ],
             $error instanceof ChangedMeanwhile => [
                 'path' => null,

@@ -310,3 +310,43 @@ mutation BrainUnmergeMemories($actionId: ID!, $context: String, $reason: String)
     userErrors { path code message }
   }
 }
+
+mutation BrainProposeMemory(
+  $proposalId: String!,
+  $service: String!,
+  $recordId: String!,
+  $change: BrainProposalChange!,
+  $kind: BrainKind!,
+  $title: String,
+  $happenedFrom: String,
+  $happenedTo: String,
+  $happenedShape: JSON,
+  $properties: JSON,
+  $smallCopy: JSON,
+  $aliases: [String!],
+  $evidence: String
+)
+@mcpTool(name: "brain_propose_memory", description: "For automations proposing a record of a hub service as a memory (not for making a memory yourself: use brain_create_memory). proposalId is stable across retries (derived from the event and the record, at most 200 characters): the same id with the same contents gives the first receipt again, with other contents it is refused. service is the hub service that has the record (lowercase letters, digits, -) and recordId its id there; the record's reference is hub://<service>/<recordId>. change is OBSERVED (the record as it is now: new or changed) or DELETED (identity alone: kind and source). kind: an activity is proposed only by the activities service, a mail only by the mail service. title may be left out (it becomes (no title)). Times are ISO 8601, happenedShape GeoJSON, properties the kind's own (an activity needs sport), smallCopy what the reference keeps of the record, evidence the record's own words, kept word for word. The intake decides it soon after: read the receipt with brain_proposal. Answers the receipt (status WAITING while it waits); userErrors explain a refusal.") {
+  proposeBrainMemory(input: {
+    proposalId: $proposalId, source: { service: $service, recordId: $recordId }, change: $change,
+    kind: $kind, title: $title, happenedFrom: $happenedFrom, happenedTo: $happenedTo,
+    happenedShape: $happenedShape, properties: $properties, smallCopy: $smallCopy, aliases: $aliases,
+    evidence: $evidence
+  }) {
+    proposal {
+      proposalId address service recordId change kind title sender status outcome reasons memoryId
+      choices { index outcome memoryId reasons }
+      arrivedAt decidedAt error
+    }
+    userErrors { path code message }
+  }
+}
+
+query BrainProposal($proposalId: String!)
+@mcpTool(name: "brain_proposal", description: "Reads the receipt of a proposal by its proposalId: where it stands (WAITING for the intake, DECIDED, HELD in the review pile, FAILED), what was decided (outcome and reasons), the memory it was kept as, updated or marked (memoryId), and for a held one the choices that can be answered. null when nothing was proposed under that id.") {
+  brainProposal(proposalId: $proposalId) {
+    proposalId address service recordId change kind title sender status outcome reasons memoryId
+    choices { index outcome memoryId reasons }
+    arrivedAt decidedAt error
+  }
+}

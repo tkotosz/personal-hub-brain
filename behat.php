@@ -18,6 +18,7 @@ use App\Tests\Application\LinkMemoriesContext;
 use App\Tests\Application\MarkReferenceContext;
 use App\Tests\Application\MemoriesContext;
 use App\Tests\Application\MergeMemoriesContext;
+use App\Tests\Application\ProposeMemoryContext;
 use App\Tests\Application\RecentActionsContext;
 use App\Tests\Application\RefusalsContext;
 use App\Tests\Application\RemoveAliasContext;
@@ -74,6 +75,7 @@ return new Config()->withProfile(
             AnnouncementsContext::class,
             ResendSearchDocumentsContext::class,
             ImportMemoriesContext::class,
+            ProposeMemoryContext::class,
         ),
     ),
 );

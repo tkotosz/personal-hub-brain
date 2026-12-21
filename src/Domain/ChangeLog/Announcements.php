@@ -97,6 +97,16 @@ final class Announcements
         );
     }
 
+    /** A hub service's proposal has arrived: `brain.proposal.received`, about the proposal, naming its candidate. */
+    public static function proposalReceived(string $proposalId, Id $candidate): Announcement
+    {
+        return new Announcement(
+            'brain.proposal.received',
+            $proposalId,
+            ['proposalId' => $proposalId, 'candidateId' => $candidate->asString()],
+        );
+    }
+
     public static function reindexCompleted(string $reindexId, int $count): Announcement
     {
         return new Announcement(

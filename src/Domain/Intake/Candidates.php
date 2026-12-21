@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Intake;
+
+use App\Domain\Memory\Id;
+use RuntimeException;
+
+/**
+ * The intake's inbox: candidates as hub services propose them, kept after they are decided. It can
+ * be down, as a database can: that throws.
+ */
+interface Candidates
+{
+    /** @throws RuntimeException */
+    public function nextId(): Id;
+
+    /**
+     * A candidate that arrived, waiting for the intake; in the same transaction
+     * `brain.proposal.received` is announced (`Announcements::proposalReceived()`). A proposal id is kept
+     * once: when a candidate holds it already, nothing is added or announced and that candidate is given.
+     *
+     * @return Candidate|null the candidate that already holds the proposal id; null when this one was added
+     * @throws RuntimeException
+     */
+    public function add(Candidate $candidate): ?Candidate;
+
+    /**
+     * The candidate as it is now (decided, held, failed), its message too (a decided one no longer
+     * carries its text).
+     *
+     * @throws RuntimeException
+     */
+    public function save(Candidate $candidate): void;
+
+    /** @throws RuntimeException */
+    public function byProposalId(string $proposalId): ?Candidate;
+
+    /**
+     * The candidates in that state, of that service when one is named, oldest first: the waiting
+     * ones in the order they arrived; at most `$most`.
+     *
+     * @phpstan-impure
+     * @return list<Candidate>
+     * @throws RuntimeException
+     */
+    public function inState(CandidateState $state, ?string $service, int $most): array;
+
+    /**
+     * The held candidates of one record at its service, oldest first.
+     *
+     * @return list<Candidate>
+     * @throws RuntimeException
+     */
+    public function heldOf(string $service, string $recordId): array;
+}

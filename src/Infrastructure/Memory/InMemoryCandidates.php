@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Memory;
+
+use App\Domain\ChangeLog\Announcement;
+use App\Domain\ChangeLog\Announcements;
+use App\Domain\Intake\Candidate;
+use App\Domain\Intake\Candidates;
+use App\Domain\Intake\CandidateState;
+use App\Domain\Memory\Id;
+use RuntimeException;
+
+/**
+ * Candidates in memory, for the tests: ids counted, so a scenario's candidates sort as they
+ * arrived. What a real store records in the outbox is kept in a list (`announced()`).
+ */
+final class InMemoryCandidates implements Candidates
+{
+    /** @var array<string, Candidate> by id */
+    private array $candidates = [];
+
+    /** @var list<Announcement> everything announced, in order */
+    private array $announced = [];
+
+    private int $made = 0;
+
+    public function nextId(): Id
+    {
+        $this->made++;
+        $id = Id::from(sprintf('00000000-0000-7000-a000-%012d', $this->made));
+
+        return $id instanceof Id ? $id : throw new RuntimeException('A counted id that is not one');
+    }
+
+    public function add(Candidate $candidate): ?Candidate
+    {
+        $existing = $this->byProposalId($candidate->proposalId);
+        if ($existing !== null) {
+            return $existing;
+        }
+        $this->candidates[$candidate->id->asString()] = $candidate;
+        $this->announced[] = Announcements::proposalReceived($candidate->proposalId, $candidate->id);
+
+        return null;
+    }
+
+    public function save(Candidate $candidate): void
+    {
+        $this->candidates[$candidate->id->asString()] = $candidate;
+    }
+
+    public function byProposalId(string $proposalId): ?Candidate
+    {
+        foreach ($this->candidates as $candidate) {
+            if ($candidate->proposalId === $proposalId) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    public function inState(CandidateState $state, ?string $service, int $most): array
+    {
+        $found = array_values(array_filter(
+            $this->candidates,
+            static fn (Candidate $candidate): bool => $candidate->state === $state
+                && ($service === null || $candidate->service === $service),
+        ));
+        usort($found, static fn (Candidate $a, Candidate $b): int => $a->arrivedAt <=> $b->arrivedAt
+            ?: strcmp($a->id->asString(), $b->id->asString()));
+
+        return array_slice($found, 0, $most);
+    }
+
+    public function heldOf(string $service, string $recordId): array
+    {
+        return array_values(array_filter(
+            $this->inState(CandidateState::Held, $service, PHP_INT_MAX),
+            static fn (Candidate $candidate): bool => $candidate->recordId === $recordId,
+        ));
+    }
+
+    /**
+     * Everything announced, oldest first: what a real store records in the outbox.
+     *
+     * @return list<Announcement>
+     */
+    public function announced(): array
+    {
+        return $this->announced;
+    }
+}

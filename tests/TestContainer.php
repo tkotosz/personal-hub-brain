@@ -7,8 +7,10 @@ namespace App\Tests;
 use App\Application\GetMemory\ReadModel\MemoryViews;
 use App\Application\RecentActions\ReadModel\ActionHistory;
 use App\Application\SearchMemories\ReadModel\MemorySearch;
+use App\Domain\Intake\Candidates;
 use App\Domain\Memory\MemoryStore;
 use App\Infrastructure\Memory\InMemoryActionHistory;
+use App\Infrastructure\Memory\InMemoryCandidates;
 use App\Infrastructure\Memory\InMemoryMemorySearch;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
 use App\Infrastructure\Memory\InMemoryMemoryViews;
@@ -42,6 +44,7 @@ final class TestContainer
     public static function kernel(array $services = []): Kernel
     {
         $memories = new InMemoryMemoryStore();
+        $candidates = new InMemoryCandidates();
 
         return Kernel::boot(dirname(__DIR__), [
             InMemoryMemoryStore::class => $memories,
@@ -49,6 +52,8 @@ final class TestContainer
             MemoryViews::class => new InMemoryMemoryViews($memories),
             ActionHistory::class => new InMemoryActionHistory($memories),
             MemorySearch::class => new InMemoryMemorySearch($memories),
+            InMemoryCandidates::class => $candidates,
+            Candidates::class => $candidates,
             PDO::class => self::database(),
             // what the service logs, kept out of the tests' output
             LoggerInterface::class => new NullLogger(),
