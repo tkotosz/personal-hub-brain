@@ -10,6 +10,7 @@ use App\Domain\Intake\CandidateMessage;
 use App\Domain\Intake\Candidates;
 use App\Domain\Intake\CandidateState;
 use App\Domain\Intake\Decision;
+use App\Domain\Intake\HeldPosition;
 use App\Domain\Memory\Id;
 use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\Mind;
@@ -99,6 +100,32 @@ final readonly class PostgresCandidates implements Candidates
             'state = ?' . ($service === null ? '' : ' AND service = ?') . ' ORDER BY arrived_at, id LIMIT ?',
             [$state->value, ...($service === null ? [] : [$service]), $most],
         );
+    }
+
+    public function held(?string $service, ?HeldPosition $after, int $most): array
+    {
+        return $this->found(
+            "state = 'held'" . ($service === null ? '' : ' AND service = ?')
+            . ($after === null ? '' : ' AND (arrived_at, id) > (?::timestamptz, ?::uuid)')
+            . ' ORDER BY arrived_at, id LIMIT ?',
+            [
+                ...($service === null ? [] : [$service]),
+                ...($after === null ? [] : [Moment::write($after->arrivedAt), $after->id->asString()]),
+                $most,
+            ],
+        );
+    }
+
+    public function countHeld(?string $service): int
+    {
+        $statement = $this->pdo->prepare(
+            "SELECT count(*)::text AS total FROM candidates WHERE state = 'held'"
+            . ($service === null ? '' : ' AND service = ?'),
+        );
+        $statement->execute($service === null ? [] : [$service]);
+        $total = PostgresRows::fetched($statement)[0]['total'] ?? null;
+
+        return is_string($total) ? (int) $total : throw new RuntimeException('The database gave no count');
     }
 
     public function heldOf(string $service, string $recordId): array

@@ -7,6 +7,7 @@ namespace App\Presentation\Cli;
 use App\Presentation\Cli\Import\ImportCommand;
 use App\Presentation\Cli\Intake\IntakeCommand;
 use App\Presentation\Cli\Migrate\MigrateCommand;
+use App\Presentation\Cli\Propose\ProposeCommand;
 use App\Presentation\Cli\Worker\WorkerCommand;
 use Turnout\Console\Commands;
 
@@ -20,6 +21,7 @@ final readonly class Cli implements Commands
             WorkerCommand::class,
             ImportCommand::class,
             IntakeCommand::class,
+            ProposeCommand::class,
         ];
     }
 }

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Presentation\Http\GraphQL;
 
 use App\Application\AddAlias\Error\AliasTaken;
+use App\Application\AnswerProposal\Error\CantRemember;
+use App\Application\AnswerProposal\Error\NoSuchChoice;
+use App\Application\AnswerProposal\Error\NotHeld;
 use App\Application\ChangeMemory\Error\FieldLocked;
 use App\Application\DeleteMemory\Error\AlreadyDeleted;
 use App\Application\LinkMemories\Error\AlreadyLinked;
@@ -54,7 +57,7 @@ final class UserErrors
         InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|ReferenceTaken|LeadingReference|LinkToItself
         |AlreadyLinked|FieldLocked|AlreadyDeleted|NotDeleted|MergedAway|AlreadyUndone|UndoBlocked
         |SameMemory|DifferentKinds|DifferentMinds|BothLed|KeepTheLed|NotAMerge|MergeTakenBack
-        |ProposalIdTaken|ChangedMeanwhile $error,
+        |ProposalIdTaken|NotHeld|NoSuchChoice|CantRemember|ChangedMeanwhile $error,
     ): array {
         return [match (true) {
             $error instanceof InvalidValue => [
@@ -181,6 +184,23 @@ final class UserErrors
                 'path' => ['input', 'proposalId'],
                 'code' => 'PROPOSAL_ID_TAKEN',
                 'message' => "The proposal id \"{$error->proposalId}\" was already used with other contents.",
+            ],
+            $error instanceof NotHeld => [
+                'path' => ['input', 'proposalId'],
+                'code' => 'NOT_HELD',
+                'message' => "The proposal \"{$error->proposalId}\" is not waiting for an answer: it is"
+                    . " {$error->state->value}.",
+            ],
+            $error instanceof NoSuchChoice => [
+                'path' => ['input', 'choice'],
+                'code' => 'NO_SUCH_CHOICE',
+                'message' => "The proposal has no choice {$error->choice}: it has {$error->choices}, indexes 0 to "
+                    . max(0, $error->choices - 1) . '.',
+            ],
+            $error instanceof CantRemember => [
+                'path' => ['input', 'remember'],
+                'code' => 'CANT_REMEMBER',
+                'message' => "The answer can't be remembered: {$error->reason}.",
             ],
             $error instanceof ChangedMeanwhile => [
                 'path' => null,

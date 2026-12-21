@@ -29,23 +29,7 @@ final readonly class ProposeBrainMemoryMutation
      */
     public function __invoke(array $args): array
     {
-        $input = Arguments::input($args);
-        $source = Arguments::input($input, 'source');
-        $receipt = $this->pipelines->run(ProposeMemory::class, new MemoryProposal(
-            Arguments::string($input, 'proposalId') ?? '',
-            Arguments::string($source, 'service') ?? '',
-            Arguments::string($source, 'recordId') ?? '',
-            Arguments::enum($input, 'change') ?? '',
-            Arguments::enum($input, 'kind') ?? '',
-            title: Arguments::string($input, 'title'),
-            happenedFrom: Arguments::string($input, 'happenedFrom'),
-            happenedTo: Arguments::string($input, 'happenedTo'),
-            happenedShape: Arguments::geoJson($input, 'happenedShape'),
-            properties: $input['properties'] ?? null,
-            smallCopy: $input['smallCopy'] ?? null,
-            aliases: $input['aliases'] ?? null,
-            evidence: Arguments::string($input, 'evidence'),
-        ));
+        $receipt = $this->pipelines->run(ProposeMemory::class, self::proposal($args));
 
         return match (true) {
             $receipt instanceof Candidate => ['proposal' => ProposalShapes::of($receipt), 'userErrors' => []],
@@ -59,5 +43,33 @@ final readonly class ProposeBrainMemoryMutation
                 $receipt->exception,
             ),
         };
+    }
+
+    /**
+     * The `ProposeBrainMemoryInput` of a field's arguments (`input`) as the use cases' proposal;
+     * brainDryRunProposal reads its input the same way.
+     *
+     * @param array<string, mixed> $args
+     */
+    public static function proposal(array $args): MemoryProposal
+    {
+        $input = Arguments::input($args);
+        $source = Arguments::input($input, 'source');
+
+        return new MemoryProposal(
+            Arguments::string($input, 'proposalId') ?? '',
+            Arguments::string($source, 'service') ?? '',
+            Arguments::string($source, 'recordId') ?? '',
+            Arguments::enum($input, 'change') ?? '',
+            Arguments::enum($input, 'kind') ?? '',
+            title: Arguments::string($input, 'title'),
+            happenedFrom: Arguments::string($input, 'happenedFrom'),
+            happenedTo: Arguments::string($input, 'happenedTo'),
+            happenedShape: Arguments::geoJson($input, 'happenedShape'),
+            properties: $input['properties'] ?? null,
+            smallCopy: $input['smallCopy'] ?? null,
+            aliases: $input['aliases'] ?? null,
+            evidence: Arguments::string($input, 'evidence'),
+        );
     }
 }

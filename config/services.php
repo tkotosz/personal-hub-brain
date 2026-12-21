@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Application\AnswerProposal\NoRemembering;
+use App\Application\AnswerProposal\RememberAnswer;
 use App\Application\GetMemory\ReadModel\MemoryViews;
 use App\Application\Intake\BuiltInRules;
 use App\Application\Intake\ByFilterRules;
@@ -79,6 +81,8 @@ return [
     ClockInterface::class => SystemClock::class,
     // the owner's filter rules: none for now (their store comes with the API for them)
     FilterRules::class => static fn (): FilterRules => new InMemoryFilterRules([]),
+    // what an answer remembers as a filter rule: nothing until the rules' store is wired in
+    RememberAnswer::class => NoRemembering::class,
     // the intake's classifiers, in the order they decide: the first that decides wins
     Classifiers::class => static fn (Container $c): Classifiers => new Classifiers([
         $c->get(KnownReference::class),

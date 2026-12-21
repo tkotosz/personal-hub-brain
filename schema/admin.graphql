@@ -623,6 +623,72 @@ type BrainProposalPayload {
   userErrors: [UserError!]!
 }
 
+"What an answer to a held mail remembers as a filter rule."
+enum BrainRememberBy {
+  "The sender's whole address."
+  SENDER
+  "The sender's domain, its full host (mail.example.com)."
+  DOMAIN
+}
+
+type BrainProposalConnection {
+  nodes: [BrainProposal!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"What the intake would decide now, nothing written."
+type BrainDryRun {
+  outcome: BrainProposalOutcome!
+  reasons: [String!]!
+  memoryId: ID
+  choices: [BrainProposalChoice!]!
+}
+
+type BrainDryRunPayload {
+  "Null when the input was refused."
+  dryRun: BrainDryRun
+  userErrors: [UserError!]!
+}
+
+"""
+A filter rule: what a service's proposals of a kind become when no memory holds their record yet.
+For mail, a sender pattern (an address, or @host for a domain) and an optional subject part
+narrow it.
+"""
+type BrainFilterRule {
+  id: ID!
+  service: String!
+  kind: BrainKind!
+  "An address (a@example.com) or a host (@example.com); null: every sender."
+  sender: String
+  "A part of the subject, any case; null: every subject."
+  subject: String
+  keep: Boolean!
+  reason: String!
+  madeBy: BrainMaker!
+  madeAt: DateTime!
+}
+
+input AnswerBrainProposalInput {
+  proposalId: String!
+  "One of the held proposal's choices."
+  choice: Int!
+  "For a mail: also remember the answer as a filter rule, by sender or by domain."
+  remember: BrainRememberBy
+  "With remember: only mails whose subject holds this part."
+  subject: String
+}
+
+type BrainAnswerPayload {
+  proposal: BrainProposal
+  "The filter rule remembered, if any."
+  rule: BrainFilterRule
+  "Other held proposals the remembered rule decided."
+  settled: Int!
+  userErrors: [UserError!]!
+}
+
 
 type Query {
   """
@@ -649,6 +715,10 @@ type Query {
   brainActions(first: Int, after: String): BrainActionConnection!
   "A proposal's receipt."
   brainProposal(proposalId: String!): BrainProposal
+  "The review pile: held proposals, oldest first; of one service when given. first: 1–100, default 20."
+  brainReviewPile(service: String, first: Int, after: String): BrainProposalConnection!
+  "What the intake would decide for this proposal now; nothing is written."
+  brainDryRunProposal(input: ProposeBrainMemoryInput!): BrainDryRunPayload!
 }
 
 type Mutation {
@@ -725,4 +795,6 @@ type Mutation {
   after; read the receipt with brainProposal.
   """
   proposeBrainMemory(input: ProposeBrainMemoryInput!): BrainProposalPayload!
+  "Answers a held proposal with one of its choices; for a mail, may remember it as a filter rule."
+  answerBrainProposal(input: AnswerBrainProposalInput!): BrainAnswerPayload!
 }

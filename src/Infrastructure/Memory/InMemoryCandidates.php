@@ -9,6 +9,7 @@ use App\Domain\ChangeLog\Announcements;
 use App\Domain\Intake\Candidate;
 use App\Domain\Intake\Candidates;
 use App\Domain\Intake\CandidateState;
+use App\Domain\Intake\HeldPosition;
 use App\Domain\Intake\Outcome;
 use App\Domain\Memory\Id;
 use App\Domain\Memory\Kind;
@@ -76,6 +77,25 @@ final class InMemoryCandidates implements Candidates
             ?: strcmp($a->id->asString(), $b->id->asString()));
 
         return array_slice($found, 0, $most);
+    }
+
+    public function held(?string $service, ?HeldPosition $after, int $most): array
+    {
+        $found = $this->inState(CandidateState::Held, $service, PHP_INT_MAX);
+        if ($after !== null) {
+            $found = array_values(array_filter(
+                $found,
+                static fn (Candidate $candidate): bool => ($candidate->arrivedAt <=> $after->arrivedAt
+                    ?: strcmp($candidate->id->asString(), $after->id->asString())) > 0,
+            ));
+        }
+
+        return array_slice($found, 0, $most);
+    }
+
+    public function countHeld(?string $service): int
+    {
+        return count($this->inState(CandidateState::Held, $service, PHP_INT_MAX));
     }
 
     public function heldOf(string $service, string $recordId): array
