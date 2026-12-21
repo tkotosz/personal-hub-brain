@@ -24,15 +24,22 @@ jobs:
     name: Checks
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:18.7-alpine
-        env: { POSTGRES_PASSWORD: postgres }
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v7
+
+      # PostgreSQL with PostGIS and pgvector: the repository's own image (docker/db), which no
+      # published image matches, so it is built here and run beside the job rather than as a
+      # service container
+      - name: Start the test database
+        run: |
+          docker build -q -t brain-test-db docker/db
+          docker run -d --name brain-test-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres brain-test-db
+          for _ in $(seq 1 60); do
+            docker exec brain-test-db pg_isready -h 127.0.0.1 -U postgres -q && exit 0
+            sleep 1
+          done
+          docker logs brain-test-db
+          exit 1
 
       # the PHP version and extensions the service's image has (Dockerfile)
       - uses: shivammathur/setup-php@v2
