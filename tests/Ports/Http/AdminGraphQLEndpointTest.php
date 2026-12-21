@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Ports\Http;
 
+use App\Application\AddNote\AddNote;
+use App\Application\AddNote\Data\NoteToAdd;
+use App\Application\ChangeNote\ChangeNote;
+use App\Application\ChangeNote\Data\NoteChange;
 use App\Application\CreateMemory\CreateMemory;
 use App\Application\CreateMemory\Data\NewMemory;
 use App\Application\GetMemory\Data\WhichMemory;
 use App\Application\GetMemory\GetMemory;
 use App\Application\GetMemory\ReadModel\LinkedMemory;
 use App\Application\GetMemory\ReadModel\MemoryView;
+use App\Application\RemoveNote\Data\NoteToRemove;
+use App\Application\RemoveNote\RemoveNote;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
 use App\Application\Shared\Error\MemoryIsDeleted;
@@ -48,6 +54,7 @@ final class AdminGraphQLEndpointTest extends TestCase
 {
     private const string MEMORY = 'owner/00000000-0000-7000-8000-000000000001';
     private const string PLACE = 'owner/00000000-0000-7000-8000-000000000002';
+    private const string NOTE = 'owner/00000000-0000-7000-8000-000000000003';
 
     public function testTheInputIsTheCommandByTheOwner(): void
     {
@@ -173,6 +180,170 @@ final class AdminGraphQLEndpointTest extends TestCase
             'actionId' => null,
             'userErrors' => [$userError],
         ]]], Responses::json($answer));
+    }
+
+    // W1: addBrainNote, changeBrainNote, removeBrainNote
+
+    public function testAddingANoteIsTheCommandByTheOwner(): void
+    {
+        $add = StandIn::giving(new Recorded(self::NOTE, null, self::MEMORY));
+
+        self::send(self::query(
+            'mutation($input: AddBrainNoteInput!) { addBrainNote(input: $input) { actionId } }',
+            ['input' => [
+                'memoryId' => self::MEMORY,
+                'text' => '123.45 m3',
+                'context' => 'the phone',
+                'reason' => 'read',
+            ]],
+        ), [AddNote::class => $add]);
+
+        self::assertEquals(
+            new NoteToAdd(new By(Maker::Owner, 'the phone', 'read'), self::MEMORY, '123.45 m3'),
+            $add->received(),
+        );
+    }
+
+    public function testChangingANoteIsTheCommandByTheOwner(): void
+    {
+        $change = StandIn::giving(new Recorded(self::NOTE, null, self::MEMORY));
+
+        self::send(self::query(
+            'mutation { changeBrainNote(input: {noteId: "' . self::NOTE . '", text: "123.54 m3"}) { actionId } }',
+        ), [ChangeNote::class => $change]);
+
+        self::assertEquals(new NoteChange(new By(Maker::Owner), self::NOTE, '123.54 m3'), $change->received());
+    }
+
+    public function testRemovingANoteIsTheCommandByTheOwner(): void
+    {
+        $remove = StandIn::giving(new Recorded(self::NOTE, null, self::MEMORY));
+
+        self::send(self::query(
+            'mutation { removeBrainNote(input: {noteId: "' . self::NOTE . '", reason: "wrong"}) { actionId } }',
+        ), [RemoveNote::class => $remove]);
+
+        self::assertEquals(new NoteToRemove(new By(Maker::Owner, null, 'wrong'), self::NOTE), $remove->received());
+    }
+
+    /** @return iterable<string, array{string, string, class-string}> */
+    public static function noteMutations(): iterable
+    {
+        yield 'add' => [
+            'addBrainNote(input: {memoryId: "' . self::MEMORY . '", text: "x"})',
+            'addBrainNote',
+            AddNote::class,
+        ];
+        yield 'change' => [
+            'changeBrainNote(input: {noteId: "' . self::NOTE . '", text: "x"})',
+            'changeBrainNote',
+            ChangeNote::class,
+        ];
+        yield 'remove' => [
+            'removeBrainNote(input: {noteId: "' . self::NOTE . '"})',
+            'removeBrainNote',
+            RemoveNote::class,
+        ];
+    }
+
+    /** @param class-string $useCase */
+    #[DataProvider('noteMutations')]
+    public function testTheMemoryOfANoteChangedIsReadWithTheActionToUndoItBy(
+        string $field,
+        string $name,
+        string $useCase,
+    ): void {
+        $get = StandIn::giving(self::view());
+
+        $answer = self::send(self::query(
+            "mutation { {$field} { memory { id } actionId userErrors { code } } }",
+        ), [
+            $useCase => StandIn::giving(
+                new Recorded(self::NOTE, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+            ),
+            GetMemory::class => $get,
+        ]);
+
+        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertSame(['data' => [$name => [
+            'memory' => ['id' => self::MEMORY],
+            'actionId' => '00000000-0000-7000-8000-000000000009',
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+    }
+
+    /** @return iterable<string, array{object, array<string, mixed>}> */
+    public static function noteRefusals(): iterable
+    {
+        yield 'a note without text' => [
+            new InvalidValue('text', 'is empty'),
+            ['path' => ['input', 'text'], 'code' => 'INVALID_VALUE', 'message' => 'text is empty'],
+        ];
+        yield 'a note that is not there' => [
+            new NotFound('note', self::NOTE),
+            ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no note ' . self::NOTE . '.'],
+        ];
+        yield 'a deleted memory' => [
+            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            [
+                'path' => null,
+                'code' => 'MEMORY_DELETED',
+                'message' => 'The memory ' . self::MEMORY . ' is deleted: nothing of it changes until it is restored.',
+            ],
+        ];
+        yield 'a row changed meanwhile' => [
+            new ChangedMeanwhile([]),
+            [
+                'path' => null,
+                'code' => 'CHANGED_MEANWHILE',
+                'message' => 'Something it changes was changed meanwhile: read it again and try again.',
+            ],
+        ];
+    }
+
+    /** @return iterable<string, array{string, string, class-string, object, array<string, mixed>}> */
+    public static function noteRefusalsOfEach(): iterable
+    {
+        foreach (self::noteMutations() as $mutation => [$field, $name, $useCase]) {
+            foreach (self::noteRefusals() as $refusal => [$error, $userError]) {
+                yield "{$mutation}: {$refusal}" => [$field, $name, $useCase, $error, $userError];
+            }
+        }
+    }
+
+    /**
+     * @param class-string $useCase
+     * @param array<string, mixed> $userError
+     */
+    #[DataProvider('noteRefusalsOfEach')]
+    public function testARefusalOfANoteMutationIsAUserError(
+        string $field,
+        string $name,
+        string $useCase,
+        object $refusal,
+        array $userError,
+    ): void {
+        $answer = self::send(self::query(
+            "mutation { {$field} { memory { id } actionId userErrors { path code message } } }",
+        ), [$useCase => StandIn::giving($refusal)]);
+
+        self::assertSame(['data' => [$name => [
+            'memory' => null,
+            'actionId' => null,
+            'userErrors' => [$userError],
+        ]]], Responses::json($answer));
+    }
+
+    public function testANoteStoreThatIsDownIsAGraphQLError(): void
+    {
+        $answer = self::send(
+            self::query('mutation { removeBrainNote(input: {noteId: "' . self::NOTE . '"}) { actionId } }'),
+            [RemoveNote::class => StandIn::giving(new BrokenPipe(new RuntimeException('down'), 'Remove'))],
+        );
+
+        $json = Responses::json($answer);
+        self::assertIsArray($json);
+        self::assertArrayHasKey('errors', $json);
     }
 
     public function testAMemoryIsReadInTheSchemasShapes(): void
