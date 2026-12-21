@@ -215,6 +215,37 @@ input CreateBrainMemoryInput {
   reason: String
 }
 
+input AddBrainNoteInput {
+  "The memory the note is about: `owner/<uuid>`, not deleted."
+  memoryId: ID!
+  "Not empty."
+  text: String!
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
+input ChangeBrainNoteInput {
+  "The note: `owner/<uuid>`, on a memory that is not deleted."
+  noteId: ID!
+  "Not empty. Who wrote the note and when stay; nothing is recorded when the text is the same."
+  text: String!
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
+input RemoveBrainNoteInput {
+  "The note: `owner/<uuid>`, on a memory that is not deleted."
+  noteId: ID!
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
 input AddBrainAliasInput {
   "The memory to name: `owner/<uuid>`, not deleted."
   memoryId: ID!
@@ -243,6 +274,12 @@ type Query {
 type Mutation {
   "Makes a memory: one action of whoever asks, to undo it by."
   createBrainMemory(input: CreateBrainMemoryInput!): BrainMemoryPayload!
+  "Adds a note to a memory: one action of whoever asks, to undo it by. The payload gives the memory."
+  addBrainNote(input: AddBrainNoteInput!): BrainMemoryPayload!
+  "Rewrites a note: who wrote it and when stay. The payload gives the memory it belongs to."
+  changeBrainNote(input: ChangeBrainNoteInput!): BrainMemoryPayload!
+  "Removes a note; undoing the action brings it back. The payload gives the memory it belonged to."
+  removeBrainNote(input: RemoveBrainNoteInput!): BrainMemoryPayload!
   "Gives a memory another name it is found by: one action; the payload gives the memory."
   addBrainAlias(input: AddBrainAliasInput!): BrainMemoryPayload!
   "Removes an alias: one action; the payload gives the memory it was on."

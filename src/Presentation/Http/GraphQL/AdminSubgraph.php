@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Presentation\Http\GraphQL;
 
 use App\Presentation\Http\GraphQL\Fields\AddBrainAliasMutation;
+use App\Presentation\Http\GraphQL\Fields\AddBrainNoteMutation;
 use App\Presentation\Http\GraphQL\Fields\BrainMemoryQuery;
+use App\Presentation\Http\GraphQL\Fields\ChangeBrainNoteMutation;
 use App\Presentation\Http\GraphQL\Fields\CreateBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\RemoveBrainAliasMutation;
+use App\Presentation\Http\GraphQL\Fields\RemoveBrainNoteMutation;
 use Tkotosz\GraphQLFederation\Subgraph;
 
 use function Safe\file_get_contents;
@@ -25,6 +28,9 @@ final class AdminSubgraph
     public function __construct(
         private readonly BrainMemoryQuery $brainMemory,
         private readonly CreateBrainMemoryMutation $createBrainMemory,
+        private readonly AddBrainNoteMutation $addBrainNote,
+        private readonly ChangeBrainNoteMutation $changeBrainNote,
+        private readonly RemoveBrainNoteMutation $removeBrainNote,
         private readonly AddBrainAliasMutation $addBrainAlias,
         private readonly RemoveBrainAliasMutation $removeBrainAlias,
     ) {
@@ -38,6 +44,11 @@ final class AdminSubgraph
                 'Query.brainMemory' => fn (mixed $root, array $args): ?array => ($this->brainMemory)($args),
                 'Mutation.createBrainMemory' => fn (mixed $root, array $args): array
                     => ($this->createBrainMemory)($args),
+                'Mutation.addBrainNote' => fn (mixed $root, array $args): array => ($this->addBrainNote)($args),
+                'Mutation.changeBrainNote' => fn (mixed $root, array $args): array
+                    => ($this->changeBrainNote)($args),
+                'Mutation.removeBrainNote' => fn (mixed $root, array $args): array
+                    => ($this->removeBrainNote)($args),
                 'Mutation.addBrainAlias' => fn (mixed $root, array $args): array => ($this->addBrainAlias)($args),
                 'Mutation.removeBrainAlias' => fn (mixed $root, array $args): array
                     => ($this->removeBrainAlias)($args),

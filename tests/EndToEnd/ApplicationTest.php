@@ -92,6 +92,44 @@ final class ApplicationTest extends TestCase
         self::assertSame([], self::at($removed, ['data', 'removeBrainAlias', 'memory', 'aliases']));
     }
 
+    public function testANoteAddedIsReadBack(): void
+    {
+        $kernel = TestContainer::kernel();
+        $made = Responses::json($kernel->handle(Requests::json('/graphql/admin', [
+            'query' => 'mutation { createBrainMemory(input: {kind: NOTE, title: "Water meter", origin: "read it"})'
+                . ' { memory { id } } }',
+        ])));
+        self::assertIsArray($made);
+        self::assertIsArray($made['data'] ?? null);
+        self::assertIsArray($made['data']['createBrainMemory'] ?? null);
+        self::assertIsArray($made['data']['createBrainMemory']['memory'] ?? null);
+        $id = $made['data']['createBrainMemory']['memory']['id'] ?? null;
+        self::assertIsString($id);
+
+        $added = Responses::json($kernel->handle(Requests::json('/graphql/admin', [
+            'query' => 'mutation($id: ID!) { addBrainNote(input: {memoryId: $id, text: "123.45 m3"})'
+                . ' { memory { notes { text madeBy } } actionId userErrors { code } } }',
+            'variables' => ['id' => $id],
+        ])));
+        self::assertIsArray($added);
+        self::assertIsArray($added['data'] ?? null);
+        self::assertIsArray($added['data']['addBrainNote'] ?? null);
+        self::assertIsString($added['data']['addBrainNote']['actionId'] ?? null);
+
+        $read = $kernel->handle(Requests::json('/graphql/admin', [
+            'query' => 'query($id: ID!) { brainMemory(id: $id) { notes { text madeBy } } }',
+            'variables' => ['id' => $id],
+        ]));
+
+        self::assertSame(
+            ['data' => ['brainMemory' => ['notes' => [['text' => '123.45 m3', 'madeBy' => 'OWNER']]]]],
+            Responses::json($read),
+        );
+        $memory = $added['data']['addBrainNote']['memory'] ?? null;
+        self::assertIsArray($memory);
+        self::assertSame([['text' => '123.45 m3', 'madeBy' => 'OWNER']], $memory['notes'] ?? null);
+    }
+
     /**
      * @param array<mixed> $json
      * @param list<string> $path
