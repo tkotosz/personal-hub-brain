@@ -54,7 +54,7 @@ final class MemoryViewsTest extends TestCase
             $pdo = self::$pdo = TestDatabase::migrated();
             $rows = new PostgresRows($pdo);
 
-            return [new PostgresMemoryStore($pdo, $rows, new SystemClock()), new PostgresMemoryViews($pdo, $rows)];
+            return [TestDatabase::store($pdo, $rows), new PostgresMemoryViews($pdo, $rows)];
         }];
     }
 

@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Infrastructure\Postgres;
 
 use App\Domain\ChangeLog\Action;
+use App\Domain\ChangeLog\Announcement;
+use App\Domain\ChangeLog\Announcements;
 use App\Domain\ChangeLog\ChangedMeanwhile;
+use App\Domain\ChangeLog\MemoryNow;
 use App\Domain\ChangeLog\RecordedAction;
 use App\Domain\ChangeLog\RowChange;
 use App\Domain\ChangeLog\RowKey;
@@ -32,6 +35,7 @@ use Psr\Clock\ClockInterface;
 use RuntimeException;
 use Safe\DateTimeImmutable as SafeDateTimeImmutable;
 use Throwable;
+use Tkotosz\CloudEventsOutbox\EventRecorder;
 
 /**
  * The memory store in PostgreSQL (migrations/003-memory-store.sql, the change log in
@@ -39,12 +43,20 @@ use Throwable;
  * through it, in the shape the change log keeps (moments in UTC, JSON keys sorted, shapes as
  * GeoJSON). Recording an action is one transaction: the action's id set for it (the database
  * refuses changes outside an action), each row locked and compared with what the change expects,
- * then the rows written and the changes logged.
+ * then the rows written and the changes logged, and what they announce (`Announcements`) recorded
+ * in the outbox, all in that transaction.
  */
 final readonly class PostgresMemoryStore implements MemoryStore
 {
-    public function __construct(private PDO $pdo, private PostgresRows $rows, private ClockInterface $clock)
-    {
+    /** The memories a reindex reads at a time. */
+    private const int REINDEX_PAGE = 500;
+
+    public function __construct(
+        private PDO $pdo,
+        private PostgresRows $rows,
+        private ClockInterface $clock,
+        private EventRecorder $events,
+    ) {
     }
 
     public function nextId(): Id
@@ -78,6 +90,16 @@ final readonly class PostgresMemoryStore implements MemoryStore
         $row = $this->row(Table::Notes, $mind, $id);
 
         return $row === null ? null : PostgresRows::made(Note::fromRow($row));
+    }
+
+    public function notesOf(MemoryRef $memory): array
+    {
+        $rows = $this->rows->read(Table::Notes, 'mind = ? AND memory_id = ?::uuid ORDER BY written_at, id', [
+            $memory->mind->value,
+            $memory->id->asString(),
+        ]);
+
+        return array_map(static fn (array $row): Note => PostgresRows::made(Note::fromRow($row)), $rows);
     }
 
     public function reference(Mind $mind, Id $id): ?Reference
@@ -142,45 +164,115 @@ final readonly class PostgresMemoryStore implements MemoryStore
     public function record(Action $action, array $changes): ?ChangedMeanwhile
     {
         try {
-            $this->pdo->beginTransaction();
-            $this->pdo->prepare("SELECT set_config('brain.action_id', ?, true)")->execute([$action->id->asString()]);
-            $changed = [];
-            foreach ($changes as $change) {
-                $current = $this->row($change->key->table, $change->key->mind, $change->key->id, forUpdate: true);
-                if (!$change->expects($current)) {
-                    $changed[] = $change->key;
-                }
-            }
-            if ($changed !== []) {
-                $this->pdo->rollBack();
-
-                return new ChangedMeanwhile($changed);
-            }
-            $this->pdo->prepare(
-                'INSERT INTO actions (id, actor, reason, context, at, undoes) VALUES (?::uuid, ?, ?, ?, ?, ?::uuid)',
-            )->execute([
-                $action->id->asString(),
-                $action->actor->value,
-                $action->reason,
-                $action->context,
-                Moment::write($action->at),
-                $action->undoes?->asString(),
-            ]);
-            foreach ($changes as $position => $change) {
-                $this->write($change);
-                $this->log($action->id, $position, $change);
-            }
-            $this->pdo->commit();
-
-            return null;
+            return $this->transaction(fn (): ?ChangedMeanwhile => $this->recordIn($action, $changes));
         } catch (Throwable $e) {
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
             throw new RuntimeException(
                 "The action \"{$action->reason}\" could not be recorded: {$e->getMessage()}",
                 previous: $e,
             );
+        }
+    }
+
+    /**
+     * Rows checked, written and logged, and what they announce recorded, in the open transaction.
+     *
+     * @param non-empty-list<RowChange> $changes
+     */
+    private function recordIn(Action $action, array $changes): ?ChangedMeanwhile
+    {
+        $this->pdo->prepare("SELECT set_config('brain.action_id', ?, true)")->execute([$action->id->asString()]);
+        $changed = [];
+        foreach ($changes as $change) {
+            $current = $this->row($change->key->table, $change->key->mind, $change->key->id, forUpdate: true);
+            if (!$change->expects($current)) {
+                $changed[] = $change->key;
+            }
+        }
+        if ($changed !== []) {
+            return new ChangedMeanwhile($changed);
+        }
+        $this->pdo->prepare(
+            'INSERT INTO actions (id, actor, reason, context, at, undoes) VALUES (?::uuid, ?, ?, ?, ?, ?::uuid)',
+        )->execute([
+            $action->id->asString(),
+            $action->actor->value,
+            $action->reason,
+            $action->context,
+            Moment::write($action->at),
+            $action->undoes?->asString(),
+        ]);
+        foreach ($changes as $position => $change) {
+            $this->write($change);
+            $this->log($action->id, $position, $change);
+        }
+        $this->announce($action, $changes);
+
+        return null;
+    }
+
+    public function resendSearchDocuments(string $reindexId): int
+    {
+        try {
+            return $this->transaction(fn (): int => $this->resendIn($reindexId));
+        } catch (Throwable $e) {
+            throw new RuntimeException("The search documents could not be announced: {$e->getMessage()}", previous: $e);
+        }
+    }
+
+    /** Every owner memory not deleted announced, a page at a time, then the reindex completed, in the open transaction. */
+    private function resendIn(string $reindexId): int
+    {
+        $count = 0;
+        $after = '00000000-0000-0000-0000-000000000000';
+        do {
+            $rows = $this->rows->read(
+                Table::Memories,
+                'mind = ? AND deleted_at IS NULL AND id > ?::uuid ORDER BY id LIMIT ' . self::REINDEX_PAGE,
+                [Mind::Owner->value, $after],
+            );
+            foreach ($rows as $row) {
+                $memory = PostgresRows::made(Memory::fromRow($row));
+                $this->announced(Announcements::searchDocumentUpdated(
+                    $memory,
+                    $this->notesOf($memory->ref),
+                    $this->aliasesOf($memory->ref),
+                ));
+                $after = $memory->ref->id->asString();
+                ++$count;
+            }
+        } while (count($rows) === self::REINDEX_PAGE);
+        $this->announced(Announcements::reindexCompleted($reindexId, $count));
+
+        return $count;
+    }
+
+    /**
+     * The work in a transaction: its own, or the one already open (the event handler's, which the
+     * deduplication opened), which then commits or rolls back with everything else it holds.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     * @throws Throwable what the work throws, after its own transaction is rolled back
+     */
+    private function transaction(callable $work): mixed
+    {
+        $own = !$this->pdo->inTransaction();
+        if ($own) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $result = $work();
+            if ($own) {
+                $this->pdo->commit();
+            }
+
+            return $result;
+        } catch (Throwable $e) {
+            if ($own) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
         }
     }
 
@@ -254,6 +346,28 @@ final readonly class PostgresMemoryStore implements MemoryStore
             ),
             PostgresRows::fetched($statement),
         );
+    }
+
+    /**
+     * What the changes announce, recorded in the outbox in the open transaction: the touched
+     * memories read as the transaction has left them.
+     *
+     * @param list<RowChange> $changes
+     */
+    private function announce(Action $action, array $changes): void
+    {
+        $now = array_map(
+            fn (MemoryRef $ref): MemoryNow => MemoryNow::read($this, $ref),
+            Announcements::touched($changes),
+        );
+        foreach (Announcements::of($action, $changes, $now) as $announcement) {
+            $this->announced($announcement);
+        }
+    }
+
+    private function announced(Announcement $announcement): void
+    {
+        $this->events->record($announcement->type, $announcement->subject, $announcement->data);
     }
 
     /** @return array<string, mixed>|null the row, as the change log keeps it */

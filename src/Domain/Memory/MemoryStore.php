@@ -42,6 +42,14 @@ interface MemoryStore
     /** @throws RuntimeException */
     public function note(Mind $mind, Id $id): ?Note;
 
+    /**
+     * The notes a memory holds, oldest first.
+     *
+     * @return list<Note>
+     * @throws RuntimeException
+     */
+    public function notesOf(MemoryRef $memory): array;
+
     /** @throws RuntimeException */
     public function reference(Mind $mind, Id $id): ?Reference;
 
@@ -78,12 +86,23 @@ interface MemoryStore
     /**
      * Makes the changes as one action and records them in the change log, in one transaction:
      * all of them, or, when a row is no longer as a change's `before` says, none
-     * (ChangedMeanwhile, naming the rows).
+     * (ChangedMeanwhile, naming the rows). In the same transaction it announces what changed
+     * (`Announcements`): the lifecycle events of the memories the changes touch, and the search
+     * documents of the owner's.
      *
      * @param non-empty-list<RowChange> $changes
      * @throws RuntimeException
      */
     public function record(Action $action, array $changes): ?ChangedMeanwhile;
+
+    /**
+     * Announces the search document of every owner memory that is not deleted, then that the
+     * reindex is completed, in one transaction (the memories read in pages).
+     *
+     * @return int how many documents it announced
+     * @throws RuntimeException
+     */
+    public function resendSearchDocuments(string $reindexId): int;
 
     /** @throws RuntimeException */
     public function recorded(Id $action): ?RecordedAction;

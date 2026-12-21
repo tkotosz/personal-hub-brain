@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Tests\Application\AddAliasContext;
 use App\Tests\Application\AddNoteContext;
 use App\Tests\Application\AddReferenceContext;
+use App\Tests\Application\AnnouncementsContext;
 use App\Tests\Application\AttachFileContext;
 use App\Tests\Application\ChangeLogContext;
 use App\Tests\Application\ChangeMemoryContext;
@@ -21,6 +22,7 @@ use App\Tests\Application\RefusalsContext;
 use App\Tests\Application\RemoveAliasContext;
 use App\Tests\Application\RemoveNoteContext;
 use App\Tests\Application\RemoveReferenceContext;
+use App\Tests\Application\ResendSearchDocumentsContext;
 use App\Tests\Application\RestoreMemoryContext;
 use App\Tests\Application\SearchMemoriesContext;
 use App\Tests\Application\UndoActionContext;
@@ -68,6 +70,8 @@ return new Config()->withProfile(
             AttachFileContext::class,
             MergeMemoriesContext::class,
             UnmergeMemoriesContext::class,
+            AnnouncementsContext::class,
+            ResendSearchDocumentsContext::class,
         ),
     ),
 );

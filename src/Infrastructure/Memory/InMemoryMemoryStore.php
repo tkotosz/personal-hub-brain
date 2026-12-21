@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Infrastructure\Memory;
 
 use App\Domain\ChangeLog\Action;
+use App\Domain\ChangeLog\Announcement;
+use App\Domain\ChangeLog\Announcements;
 use App\Domain\ChangeLog\ChangedMeanwhile;
+use App\Domain\ChangeLog\MemoryNow;
 use App\Domain\ChangeLog\RecordedAction;
 use App\Domain\ChangeLog\RowKey;
 use App\Domain\ChangeLog\Table;
@@ -26,7 +29,8 @@ use RuntimeException;
 
 /**
  * The memory store in memory, for the tests: the same rows and change log a database keeps, in
- * arrays. Its ids are counted, so a test knows them: the first made ends in 1, the next in 2.
+ * arrays. Its ids are counted, so a test knows them: the first made ends in 1, the next in 2. What
+ * a real store records in the outbox is kept in a list (`announced()`).
  */
 final class InMemoryMemoryStore implements MemoryStore
 {
@@ -35,6 +39,9 @@ final class InMemoryMemoryStore implements MemoryStore
 
     /** @var list<RecordedAction> every action recorded, oldest first */
     private array $log = [];
+
+    /** @var list<Announcement> everything announced, in order */
+    private array $announced = [];
 
     /** @var array<string, Id> the undo that took each action back, by the action's id */
     private array $undoneBy = [];
@@ -80,6 +87,18 @@ final class InMemoryMemoryStore implements MemoryStore
         $row = $this->row(Table::Notes, $mind, $id);
 
         return $row === null ? null : self::made(Note::fromRow($row));
+    }
+
+    public function notesOf(MemoryRef $memory): array
+    {
+        $notes = [];
+        foreach ($this->rowsOf(Table::Notes, $memory) as $row) {
+            $notes[] = self::made(Note::fromRow($row));
+        }
+        usort($notes, static fn (Note $a, Note $b): int => $a->writtenAt <=> $b->writtenAt
+            ?: strcmp($a->id->asString(), $b->id->asString()));
+
+        return $notes;
     }
 
     public function reference(Mind $mind, Id $id): ?Reference
@@ -169,11 +188,37 @@ final class InMemoryMemoryStore implements MemoryStore
             }
         }
         $this->log[] = new RecordedAction($action, $changes, null);
+        $now = array_map(
+            fn (MemoryRef $ref): MemoryNow => MemoryNow::read($this, $ref),
+            Announcements::touched($changes),
+        );
+        array_push($this->announced, ...Announcements::of($action, $changes, $now));
         if ($action->undoes !== null) {
             $this->undoneBy[$action->undoes->asString()] = $action->id;
         }
 
         return null;
+    }
+
+    public function resendSearchDocuments(string $reindexId): int
+    {
+        $ids = array_keys($this->rows[Table::Memories->value][Mind::Owner->value] ?? []);
+        sort($ids);
+        $count = 0;
+        foreach ($ids as $id) {
+            $memory = self::made(Memory::fromRow($this->rows[Table::Memories->value][Mind::Owner->value][$id]));
+            if (!$memory->isDeleted()) {
+                $this->announced[] = Announcements::searchDocumentUpdated(
+                    $memory,
+                    $this->notesOf($memory->ref),
+                    $this->aliasesOf($memory->ref),
+                );
+                ++$count;
+            }
+        }
+        $this->announced[] = Announcements::reindexCompleted($reindexId, $count);
+
+        return $count;
     }
 
     public function recorded(Id $action): ?RecordedAction
@@ -236,6 +281,16 @@ final class InMemoryMemoryStore implements MemoryStore
     public function log(): array
     {
         return $this->log;
+    }
+
+    /**
+     * Everything announced, oldest first: what a real store records in the outbox.
+     *
+     * @return list<Announcement>
+     */
+    public function announced(): array
+    {
+        return $this->announced;
     }
 
     /** @return array<string, mixed>|null */
