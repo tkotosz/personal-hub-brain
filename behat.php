@@ -7,12 +7,14 @@ use App\Tests\Application\AddFilterRuleContext;
 use App\Tests\Application\AddNoteContext;
 use App\Tests\Application\AddReferenceContext;
 use App\Tests\Application\AnnouncementsContext;
+use App\Tests\Application\AnswerProposalContext;
 use App\Tests\Application\AttachFileContext;
 use App\Tests\Application\ChangeLogContext;
 use App\Tests\Application\ChangeMemoryContext;
 use App\Tests\Application\ChangeNoteContext;
 use App\Tests\Application\CreateMemoryContext;
 use App\Tests\Application\DeleteMemoryContext;
+use App\Tests\Application\DryRunProposalContext;
 use App\Tests\Application\FilterRulesContext;
 use App\Tests\Application\GetMemoryContext;
 use App\Tests\Application\ImportFilterRulesContext;
@@ -25,6 +27,8 @@ use App\Tests\Application\MemoriesContext;
 use App\Tests\Application\MergeMemoriesContext;
 use App\Tests\Application\ProcessCandidatesContext;
 use App\Tests\Application\ProcessProposalContext;
+use App\Tests\Application\ProposalStateContext;
+use App\Tests\Application\ProposeFromFileContext;
 use App\Tests\Application\ProposeMemoryContext;
 use App\Tests\Application\RecentActionsContext;
 use App\Tests\Application\RefusalsContext;
@@ -34,6 +38,7 @@ use App\Tests\Application\RemoveNoteContext;
 use App\Tests\Application\RemoveReferenceContext;
 use App\Tests\Application\ResendSearchDocumentsContext;
 use App\Tests\Application\RestoreMemoryContext;
+use App\Tests\Application\ReviewPileContext;
 use App\Tests\Application\SearchMemoriesContext;
 use App\Tests\Application\UndoActionContext;
 use App\Tests\Application\UnlinkMemoriesContext;
@@ -92,6 +97,11 @@ return new Config()->withProfile(
             ListFilterRulesContext::class,
             RemoveFilterRuleContext::class,
             ImportFilterRulesContext::class,
+            ProposalStateContext::class,
+            ReviewPileContext::class,
+            AnswerProposalContext::class,
+            DryRunProposalContext::class,
+            ProposeFromFileContext::class,
         ),
     ),
 );

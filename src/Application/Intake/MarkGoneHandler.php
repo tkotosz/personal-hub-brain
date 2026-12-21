@@ -7,6 +7,7 @@ namespace App\Application\Intake;
 use App\Application\MarkReference\Component\Mark;
 use App\Application\MarkReference\Data\ReferenceMark;
 use App\Application\Shared\Component\RecordItem;
+use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\ItemToRecord;
 use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\Intake\Candidate;
@@ -25,7 +26,7 @@ final readonly class MarkGoneHandler implements Handler
     {
     }
 
-    public function act(Candidate $candidate, Decision $decision): Handled
+    public function act(Candidate $candidate, Decision $decision, By $by): Handled
     {
         $address = $candidate->message->address;
         $reference = $this->store->referenceAt($address);
@@ -33,7 +34,7 @@ final readonly class MarkGoneHandler implements Handler
             throw new RuntimeException("No memory holds {$address} any more");
         }
         $item = ($this->mark)(new ReferenceMark(
-            IntakeBy::of($candidate, $decision),
+            $by,
             new ItemRef($reference->mind, $reference->id)->asString(),
             'gone',
         ));

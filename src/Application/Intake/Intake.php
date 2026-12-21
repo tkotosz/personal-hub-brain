@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Intake;
 
+use App\Application\Shared\Data\By;
 use App\Domain\Intake\Candidate;
 use App\Domain\Intake\Candidates;
 use App\Domain\Intake\CandidateState;
@@ -60,7 +61,9 @@ final readonly class Intake
     {
         $this->supersedeHeldOf($candidate);
 
-        return $this->carryOut($candidate, $this->classifiers->decide($candidate));
+        $decision = $this->classifiers->decide($candidate);
+
+        return $this->carryOut($candidate, $decision, IntakeBy::of($candidate, $decision));
     }
 
     /**
@@ -76,7 +79,7 @@ final readonly class Intake
         foreach ($this->candidates->inState(CandidateState::Held, $service, $most) as $candidate) {
             $decision = $this->classifiers->decide($candidate);
             if ($decision->outcome !== Outcome::Hold) {
-                $run = $run->counted($this->carryOut($candidate, $decision));
+                $run = $run->counted($this->carryOut($candidate, $decision, IntakeBy::of($candidate, $decision)));
             }
         }
 
@@ -94,17 +97,17 @@ final readonly class Intake
     }
 
     /**
-     * The decision carried out (a hold: held), and the candidate kept as it ended.
+     * The decision carried out (a hold: held) as one action by `$by`, and the candidate kept as it ended.
      *
      * @throws RuntimeException the candidates' store is down
      */
-    public function carryOut(Candidate $candidate, Decision $decision): Candidate
+    public function carryOut(Candidate $candidate, Decision $decision, By $by): Candidate
     {
         if ($decision->outcome === Outcome::Hold) {
             $after = $candidate->held($decision, $this->clock->now());
         } else {
             try {
-                $handled = $this->handlers->of($decision->outcome)->act($candidate, $decision);
+                $handled = $this->handlers->of($decision->outcome)->act($candidate, $decision, $by);
                 $after = $candidate->decided($decision, $this->clock->now(), $handled->action, $handled->memory);
             } catch (Throwable $e) {
                 $error = $e->getMessage() === '' ? $e::class : $e->getMessage();

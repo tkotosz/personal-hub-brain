@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Application\AnswerProposal\RememberAnswer;
+use App\Application\AnswerProposal\RememberAsFilterRule;
 use App\Application\GetMemory\ReadModel\MemoryViews;
 use App\Application\Intake\BuiltInRules;
 use App\Application\Intake\ByFilterRules;
@@ -79,6 +81,8 @@ return [
     ClockInterface::class => SystemClock::class,
     // the owner's filter rules, in the change log's tables
     FilterRules::class => PostgresFilterRules::class,
+    // what an answer remembers: a filter rule, by the caller
+    RememberAnswer::class => RememberAsFilterRule::class,
     // the intake's classifiers, in the order they decide: the first that decides wins
     Classifiers::class => static fn (Container $c): Classifiers => new Classifiers([
         $c->get(KnownReference::class),

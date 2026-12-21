@@ -10,6 +10,7 @@ use App\Domain\Intake\Candidates;
 use App\Domain\Intake\CandidateState;
 use App\Domain\Intake\Change;
 use App\Domain\Intake\Decision;
+use App\Domain\Intake\HeldPosition;
 use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\Kind;
 use App\Domain\Memory\MemoryRef;
@@ -157,6 +158,36 @@ final class CandidatesTest extends TestCase
 
     /** @param Closure(): Made $make */
     #[DataProvider('stores')]
+    public function testTheReviewPileIsTheHeldCandidatesOldestFirstAPageAfterAPosition(Closure $make): void
+    {
+        [$candidates] = $make();
+        $now = new DateTimeImmutable('2026-12-21');
+        foreach (
+            [['p-1', 'mail', '2026-12-20T08:00:00.000001+00:00'], ['p-2', 'notes', '2026-12-20T09:00:00+00:00'],
+            ['p-3', 'mail', '2026-12-20T10:00:00+00:00'], ['p-4', 'mail', '2026-12-20T11:00:00+00:00'],
+            ['p-5', 'mail', '2026-12-20T07:00:00+00:00']] as [$proposal, $service, $arrived]
+        ) {
+            $candidate = self::candidate($candidates, $proposal, $service, "record-{$proposal}", $arrived);
+            $candidates->add($candidate);
+            if ($proposal !== 'p-5') {
+                $candidates->save($candidate->held(Decision::hold('no rule', [Decision::keep(['k'])]), $now));
+            }
+        }
+
+        self::assertSame(['p-1', 'p-2', 'p-3', 'p-4'], self::names($candidates->held(null, null, 10)));
+        self::assertSame(['p-1', 'p-2'], self::names($candidates->held(null, null, 2)));
+        self::assertSame(['p-1', 'p-3', 'p-4'], self::names($candidates->held('mail', null, 10)));
+        $second = $candidates->byProposalId('p-2');
+        self::assertNotNull($second);
+        self::assertSame(['p-3', 'p-4'], self::names($candidates->held(null, HeldPosition::of($second), 10)));
+        self::assertSame(['p-3'], self::names($candidates->held('mail', HeldPosition::of($second), 1)));
+        self::assertSame(4, $candidates->countHeld(null));
+        self::assertSame(3, $candidates->countHeld('mail'));
+        self::assertSame(0, $candidates->countHeld('activities'));
+    }
+
+    /** @param Closure(): Made $make */
+    #[DataProvider('stores')]
     public function testTheHeldCandidatesOfARecordComeOldestFirst(Closure $make): void
     {
         [$candidates] = $make();
@@ -209,15 +240,15 @@ final class CandidatesTest extends TestCase
         $candidates->add(self::mail($candidates, 'waiting-mail', Kind::Mail));
         $names = self::names(...);
 
-        self::assertSame(['old-mail', 'newer-mail'], $names($candidates->forgottenMailBefore(
+        self::assertSame(['old-mail', 'newer-mail'], self::names($candidates->forgottenMailBefore(
             new DateTimeImmutable('2026-12-21'),
             10,
         )));
-        self::assertSame(['old-mail'], $names($candidates->forgottenMailBefore(
+        self::assertSame(['old-mail'], self::names($candidates->forgottenMailBefore(
             new DateTimeImmutable('2026-12-21'),
             1,
         )));
-        self::assertSame(['old-mail'], $names($candidates->forgottenMailBefore(
+        self::assertSame(['old-mail'], self::names($candidates->forgottenMailBefore(
             new DateTimeImmutable('2026-12-20T08:30:00+00:00'),
             10,
         )));
@@ -226,7 +257,7 @@ final class CandidatesTest extends TestCase
         self::assertNotNull($old);
         $candidates->save($old->emptied());
 
-        self::assertSame(['newer-mail'], $names($candidates->forgottenMailBefore(
+        self::assertSame(['newer-mail'], self::names($candidates->forgottenMailBefore(
             new DateTimeImmutable('2026-12-21'),
             10,
         )));

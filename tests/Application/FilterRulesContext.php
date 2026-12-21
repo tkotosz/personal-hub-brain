@@ -43,7 +43,7 @@ final class FilterRulesContext implements Context
         $result = $this->lastResult->value;
         Assert::true(
             $result instanceof FilterRuleChanged || $result instanceof FilterRulesImported,
-            'Not a change of rules: ' . print_r($result, true),
+            'Not a change of rules: ' . get_debug_type($result),
         );
         Assert::same($result->settled, $count);
     }

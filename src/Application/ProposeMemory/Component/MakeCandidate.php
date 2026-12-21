@@ -139,7 +139,7 @@ final readonly class MakeCandidate
             CandidateMessage::addressOf($proposal->service, $proposal->recordId),
             $smallCopy,
             $aliases,
-            $proposal->evidence,
+            trim($proposal->evidence ?? '') === '' ? null : $proposal->evidence,
         );
     }
 

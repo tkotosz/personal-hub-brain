@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Intake;
 
+use App\Application\Shared\Data\By;
 use App\Application\Shared\Recorder;
 use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\ChangeLog\RowChange;
@@ -34,7 +35,7 @@ final readonly class UpdateHandler implements Handler
     {
     }
 
-    public function act(Candidate $candidate, Decision $decision): Handled
+    public function act(Candidate $candidate, Decision $decision, By $by): Handled
     {
         $message = $candidate->message;
         $memory = $decision->target === null ? null : $this->store->memory($decision->target);
@@ -53,7 +54,7 @@ final readonly class UpdateHandler implements Handler
             return new Handled(null, $memory->ref->id);
         }
         $action = $this->recorder->record(
-            IntakeBy::of($candidate, $decision),
+            $by,
             "update \"{$memory->title}\" from {$candidate->service}",
             $changes,
         );

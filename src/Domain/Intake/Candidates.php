@@ -49,6 +49,23 @@ interface Candidates
     public function inState(CandidateState $state, ?string $service, int $most): array;
 
     /**
+     * The review pile: the held candidates, of that service when one is named, oldest first, those
+     * after that position when one is given; at most `$most`.
+     *
+     * @phpstan-impure
+     * @return list<Candidate>
+     * @throws RuntimeException
+     */
+    public function held(?string $service, ?HeldPosition $after, int $most): array;
+
+    /**
+     * How many candidates are held, of that service when one is named.
+     *
+     * @throws RuntimeException
+     */
+    public function countHeld(?string $service): int;
+
+    /**
      * The held candidates of one record at its service, oldest first.
      *
      * @return list<Candidate>

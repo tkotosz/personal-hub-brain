@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Intake;
 
+use App\Application\Shared\Data\By;
 use App\Application\Shared\Recorder;
 use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\ChangeLog\RowChange;
@@ -36,7 +37,7 @@ final readonly class KeepHandler implements Handler
     ) {
     }
 
-    public function act(Candidate $candidate, Decision $decision): Handled
+    public function act(Candidate $candidate, Decision $decision, By $by): Handled
     {
         $message = $candidate->message;
         if ($this->store->referenceAt($message->address) !== null) {
@@ -101,7 +102,7 @@ final readonly class KeepHandler implements Handler
             }
             $changes[] = RowChange::add(Table::Aliases, $alias->toRow());
         }
-        $action = $this->recorder->record(IntakeBy::of($candidate, $decision), "keep \"{$memory->title}\"", $changes);
+        $action = $this->recorder->record($by, "keep \"{$memory->title}\"", $changes);
         if ($action instanceof ChangedMeanwhile) {
             throw new RuntimeException("{$message->address} was kept meanwhile");
         }
