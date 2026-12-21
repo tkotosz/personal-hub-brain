@@ -78,6 +78,33 @@ final readonly class CandidateMessage
         );
     }
 
+    /**
+     * The same message reduced to its reference: its title is the address, and its properties
+     * (a mail's sender), small copy, aliases and text are gone.
+     */
+    public function emptied(): self
+    {
+        return new self(
+            $this->change,
+            $this->kind,
+            $this->address,
+            $this->happenedFrom,
+            $this->happenedTo,
+            $this->shape,
+            [],
+            $this->address,
+            [],
+            [],
+            null,
+        );
+    }
+
+    /** Whether it is reduced to its reference already. */
+    public function isEmptied(): bool
+    {
+        return $this->title === $this->address;
+    }
+
     /** @return array<string, mixed> */
     public function toJson(): array
     {

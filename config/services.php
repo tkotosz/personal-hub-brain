@@ -3,11 +3,17 @@
 declare(strict_types=1);
 
 use App\Application\GetMemory\ReadModel\MemoryViews;
+use App\Application\Intake\BuiltInRules;
+use App\Application\Intake\ByFilterRules;
+use App\Application\Intake\Classifiers;
+use App\Application\Intake\KnownReference;
 use App\Application\RecentActions\ReadModel\ActionHistory;
 use App\Application\SearchMemories\ReadModel\MemorySearch;
 use App\Domain\Intake\Candidates;
+use App\Domain\Intake\FilterRules;
 use App\Domain\Memory\MemoryStore;
 use App\Infrastructure\Events\CorrelationIdExtension;
+use App\Infrastructure\Memory\InMemoryFilterRules;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresActionHistory;
 use App\Infrastructure\Postgres\PostgresCandidates;
@@ -71,6 +77,14 @@ return [
     // what hub services propose, waiting for the intake
     Candidates::class => PostgresCandidates::class,
     ClockInterface::class => SystemClock::class,
+    // the owner's filter rules: none for now (their store comes with the API for them)
+    FilterRules::class => static fn (): FilterRules => new InMemoryFilterRules([]),
+    // the intake's classifiers, in the order they decide: the first that decides wins
+    Classifiers::class => static fn (Container $c): Classifiers => new Classifiers([
+        $c->get(KnownReference::class),
+        $c->get(ByFilterRules::class),
+        $c->get(BuiltInRules::class),
+    ]),
 
     // events: recorded in the outbox table in the change's transaction, with the trace and the
     // request's correlation id; handled once per event (Deduplication)

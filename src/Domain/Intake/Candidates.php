@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Intake;
 
 use App\Domain\Memory\Id;
+use DateTimeImmutable;
 use RuntimeException;
 
 /**
@@ -54,4 +55,14 @@ interface Candidates
      * @throws RuntimeException
      */
     public function heldOf(string $service, string $recordId): array;
+
+    /**
+     * The mail candidates forgotten (decided: forget) before this moment, that keep more than their
+     * reference still, oldest decision first; at most `$most`.
+     *
+     * @phpstan-impure
+     * @return list<Candidate>
+     * @throws RuntimeException
+     */
+    public function forgottenMailBefore(DateTimeImmutable $before, int $most): array;
 }

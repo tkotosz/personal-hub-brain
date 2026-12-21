@@ -55,7 +55,7 @@ services:
       # src/Presentation/Events/Subscriptions.php. An outside service it talks to directly would go in
       # personal-hub.external (ids from contract/labels.md); the brain talks to none.
       personal-hub.events.publishes: brain.memory.created,brain.memory.changed,brain.memory.deleted,brain.memory.restored,brain.memory.merged,brain.searchDocument.updated,brain.searchDocument.deleted,brain.searchReindex.completed,brain.proposal.received
-      personal-hub.events.consumes: search.reindex.requested
+      personal-hub.events.consumes: search.reindex.requested,brain.proposal.received
       personal-hub.description: The owner's memories and Claude's, linked, with their history
       # Its volumes besides brain-cache (personal-hub contract: temporary files).
       personal-hub.writable-volumes: brain-traces

@@ -9,7 +9,10 @@ use App\Domain\ChangeLog\Announcements;
 use App\Domain\Intake\Candidate;
 use App\Domain\Intake\Candidates;
 use App\Domain\Intake\CandidateState;
+use App\Domain\Intake\Outcome;
 use App\Domain\Memory\Id;
+use App\Domain\Memory\Kind;
+use DateTimeImmutable;
 use RuntimeException;
 
 /**
@@ -81,6 +84,23 @@ final class InMemoryCandidates implements Candidates
             $this->inState(CandidateState::Held, $service, PHP_INT_MAX),
             static fn (Candidate $candidate): bool => $candidate->recordId === $recordId,
         ));
+    }
+
+    public function forgottenMailBefore(DateTimeImmutable $before, int $most): array
+    {
+        $found = array_values(array_filter(
+            $this->candidates,
+            static fn (Candidate $candidate): bool => $candidate->state === CandidateState::Decided
+                && $candidate->decision?->outcome === Outcome::Forget
+                && $candidate->message->kind === Kind::Mail
+                && !$candidate->message->isEmptied()
+                && $candidate->decidedAt !== null
+                && $candidate->decidedAt < $before,
+        ));
+        usort($found, static fn (Candidate $a, Candidate $b): int => $a->decidedAt <=> $b->decidedAt
+            ?: strcmp($a->id->asString(), $b->id->asString()));
+
+        return array_slice($found, 0, $most);
     }
 
     /**

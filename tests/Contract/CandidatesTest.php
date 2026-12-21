@@ -181,6 +181,96 @@ final class CandidatesTest extends TestCase
         self::assertSame([], $candidates->heldOf('mail', 'm-9'));
     }
 
+    /** @param Closure(): Made $make */
+    #[DataProvider('stores')]
+    public function testForgottenMailBeforeAMomentIsGivenUntilItIsReduced(Closure $make): void
+    {
+        [$candidates] = $make();
+        $forget = Decision::forget(['no rule keeps it']);
+        $keep = Decision::keep(['kept']);
+        // forgotten mail at 08:00 and 09:00, a forgotten note, a kept mail, a held mail, a waiting one
+        $decisions = [
+            'old-mail' => [Kind::Mail, $forget, '2026-12-20T08:00:00+00:00'],
+            'newer-mail' => [Kind::Mail, $forget, '2026-12-20T09:00:00+00:00'],
+            'note' => [Kind::Note, $forget, '2026-12-20T08:30:00+00:00'],
+            'kept-mail' => [Kind::Mail, $keep, '2026-12-20T08:15:00+00:00'],
+        ];
+        foreach ($decisions as $proposal => [$kind, $decision, $decidedAt]) {
+            $candidate = self::mail($candidates, $proposal, $kind);
+            $candidates->add($candidate);
+            $candidates->save($candidate->decided($decision, new DateTimeImmutable($decidedAt), null, null));
+        }
+        $held = self::mail($candidates, 'held-mail', Kind::Mail);
+        $candidates->add($held);
+        $candidates->save($held->held(
+            Decision::hold('no rule', [$keep, $forget]),
+            new DateTimeImmutable('2026-12-19'),
+        ));
+        $candidates->add(self::mail($candidates, 'waiting-mail', Kind::Mail));
+        $names = self::names(...);
+
+        self::assertSame(['old-mail', 'newer-mail'], $names($candidates->forgottenMailBefore(
+            new DateTimeImmutable('2026-12-21'),
+            10,
+        )));
+        self::assertSame(['old-mail'], $names($candidates->forgottenMailBefore(
+            new DateTimeImmutable('2026-12-21'),
+            1,
+        )));
+        self::assertSame(['old-mail'], $names($candidates->forgottenMailBefore(
+            new DateTimeImmutable('2026-12-20T08:30:00+00:00'),
+            10,
+        )));
+
+        $old = $candidates->byProposalId('old-mail');
+        self::assertNotNull($old);
+        $candidates->save($old->emptied());
+
+        self::assertSame(['newer-mail'], $names($candidates->forgottenMailBefore(
+            new DateTimeImmutable('2026-12-21'),
+            10,
+        )));
+        $reduced = $candidates->byProposalId('old-mail');
+        self::assertSame('hub://mail/record-old-mail', $reduced?->message->title);
+        self::assertSame([], $reduced->message->properties);
+        self::assertNull($reduced->message->sender());
+    }
+
+    /**
+     * @param list<Candidate> $found
+     * @return list<string>
+     */
+    private static function names(array $found): array
+    {
+        return array_map(static fn (Candidate $c): string => $c->proposalId, $found);
+    }
+
+    private static function mail(Candidates $candidates, string $proposalId, Kind $kind): Candidate
+    {
+        return Candidate::arrived(
+            $candidates->nextId(),
+            Mind::Owner,
+            $proposalId,
+            'mail',
+            "record-{$proposalId}",
+            new CandidateMessage(
+                Change::Observed,
+                $kind,
+                'Weekly news',
+                null,
+                null,
+                null,
+                ['from' => ['address' => 'digest@news.example.com']],
+                CandidateMessage::addressOf('mail', "record-{$proposalId}"),
+                ['subject' => 'Weekly news'],
+                [],
+                null,
+            ),
+            hash('sha256', $proposalId),
+            new DateTimeImmutable('2026-12-19T08:00:00+00:00'),
+        );
+    }
+
     private static function candidate(
         Candidates $candidates,
         string $proposalId,

@@ -8,13 +8,17 @@ use App\Application\GetMemory\ReadModel\MemoryViews;
 use App\Application\RecentActions\ReadModel\ActionHistory;
 use App\Application\SearchMemories\ReadModel\MemorySearch;
 use App\Domain\Intake\Candidates;
+use App\Domain\Intake\FilterRules;
 use App\Domain\Memory\MemoryStore;
 use App\Infrastructure\Memory\InMemoryActionHistory;
 use App\Infrastructure\Memory\InMemoryCandidates;
+use App\Infrastructure\Memory\InMemoryFilterRules;
 use App\Infrastructure\Memory\InMemoryMemorySearch;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
 use App\Infrastructure\Memory\InMemoryMemoryViews;
+use App\Tests\Support\SettableClock;
 use PDO;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Tkotosz\Container\Container;
@@ -45,6 +49,8 @@ final class TestContainer
     {
         $memories = new InMemoryMemoryStore();
         $candidates = new InMemoryCandidates();
+        $rules = new InMemoryFilterRules([]);
+        $clock = new SettableClock();
 
         return Kernel::boot(dirname(__DIR__), [
             InMemoryMemoryStore::class => $memories,
@@ -54,6 +60,11 @@ final class TestContainer
             MemorySearch::class => new InMemoryMemorySearch($memories),
             InMemoryCandidates::class => $candidates,
             Candidates::class => $candidates,
+            InMemoryFilterRules::class => $rules,
+            FilterRules::class => $rules,
+            // the time a scenario sets ("the time is ..."); the real time until it does
+            SettableClock::class => $clock,
+            ClockInterface::class => $clock,
             PDO::class => self::database(),
             // what the service logs, kept out of the tests' output
             LoggerInterface::class => new NullLogger(),

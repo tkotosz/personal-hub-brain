@@ -15,6 +15,7 @@ use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\Mind;
 use App\Domain\Memory\Moment;
 use App\Infrastructure\Uuid7;
+use DateTimeImmutable as PhpDateTime;
 use JsonException;
 use PDO;
 use Psr\Clock\ClockInterface;
@@ -105,6 +106,16 @@ final readonly class PostgresCandidates implements Candidates
         return $this->found(
             'state = ? AND service = ? AND record_id = ? ORDER BY arrived_at, id',
             [CandidateState::Held->value, $service, $recordId],
+        );
+    }
+
+    public function forgottenMailBefore(PhpDateTime $before, int $most): array
+    {
+        return $this->found(
+            "state = 'decided' AND decision->>'outcome' = 'forget' AND message->>'kind' = 'mail'"
+            . " AND message->>'title' <> message->>'address' AND decided_at < ?::timestamptz"
+            . ' ORDER BY decided_at, id LIMIT ?',
+            [Moment::write($before), $most],
         );
     }
 

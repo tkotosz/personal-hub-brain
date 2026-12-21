@@ -90,6 +90,27 @@ final readonly class Candidate
         return $this->with(CandidateState::Failed, $decision, $now, null, null, $error, $this->message);
     }
 
+    /** The same candidate with its message reduced to its reference (a forgotten mail, once it is old). */
+    public function emptied(): self
+    {
+        return new self(
+            $this->id,
+            $this->mind,
+            $this->proposalId,
+            $this->service,
+            $this->recordId,
+            $this->message->emptied(),
+            $this->payloadHash,
+            $this->arrivedAt,
+            $this->state,
+            $this->decision,
+            $this->decidedAt,
+            $this->actionId,
+            $this->memoryId,
+            $this->error,
+        );
+    }
+
     private function with(
         CandidateState $state,
         Decision $decision,

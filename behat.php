@@ -14,10 +14,13 @@ use App\Tests\Application\CreateMemoryContext;
 use App\Tests\Application\DeleteMemoryContext;
 use App\Tests\Application\GetMemoryContext;
 use App\Tests\Application\ImportMemoriesContext;
+use App\Tests\Application\IntakeContext;
 use App\Tests\Application\LinkMemoriesContext;
 use App\Tests\Application\MarkReferenceContext;
 use App\Tests\Application\MemoriesContext;
 use App\Tests\Application\MergeMemoriesContext;
+use App\Tests\Application\ProcessCandidatesContext;
+use App\Tests\Application\ProcessProposalContext;
 use App\Tests\Application\ProposeMemoryContext;
 use App\Tests\Application\RecentActionsContext;
 use App\Tests\Application\RefusalsContext;
@@ -46,10 +49,11 @@ return new Config()->withProfile(
             'services' => TestContainer::class . '::create',
             'autowire' => true,
         ])->withContexts(
-            // shared: memories a scenario starts with, the change log, refusals
+            // shared: memories a scenario starts with, the change log, refusals, what the intake features share
             MemoriesContext::class,
             ChangeLogContext::class,
             RefusalsContext::class,
+            IntakeContext::class,
             // one per use case
             CreateMemoryContext::class,
             GetMemoryContext::class,
@@ -76,6 +80,8 @@ return new Config()->withProfile(
             ResendSearchDocumentsContext::class,
             ImportMemoriesContext::class,
             ProposeMemoryContext::class,
+            ProcessCandidatesContext::class,
+            ProcessProposalContext::class,
         ),
     ),
 );

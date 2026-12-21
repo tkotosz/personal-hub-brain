@@ -71,6 +71,10 @@ final class Layers
                 Selector::inNamespace('Turnout\Pipeline'),
                 Selector::inNamespace('Tkotosz\NoThrow'),
                 Selector::classname(RuntimeException::class),
+                // a handler of the intake that can't carry out its decision is caught, the candidate failing (Intake)
+                Selector::classname(Throwable::class),
+                // an outcome that has no handler (Handlers)
+                Selector::classname(LogicException::class),
                 Selector::classname(DateTimeImmutable::class),
                 // the time, from the clock the container gives
                 Selector::classname(ClockInterface::class),
