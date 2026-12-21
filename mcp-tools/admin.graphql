@@ -199,7 +199,7 @@ mutation BrainLinkMemories(
   $context: String,
   $reason: String
 )
-@mcpTool(name: "brain_link_memories", description: "Links one memory to another: fromId is the memory the link goes from, toId the one it goes to (either mind; not deleted; not the same memory). type is related (connected, the same both ways: made once), part_of (a part of the other), replaced_by (the other is its next version), came_from, about (a note about a topic), or with (a contract with its organization). merged_into is made only by a merge, never here. status is CONFIRMED (the default) or PROPOSED, a link waiting to be kept or removed. Give context (where you are working) and a reason; both are kept with the change. Answers the memory the link goes from, with its links, and the actionId to undo it by; userErrors explain a refusal.") {
+@mcpTool(name: "brain_link_memories", description: "Links one memory to another: fromId is the memory the link goes from, toId the one it goes to (either mind; not deleted; not the same memory). type is RELATED (connected, the same both ways: made once), PART_OF (a part of the other), REPLACED_BY (the other is its next version), CAME_FROM, ABOUT (a note about a topic), or WITH (a contract with its organization). MERGED_INTO is made only by a merge, never here. status is CONFIRMED (the default) or PROPOSED, a link waiting to be kept or removed. Give context (where you are working) and a reason; both are kept with the change. Answers the memory the link goes from, with its links, and the actionId to undo it by; userErrors explain a refusal.") {
   linkBrainMemories(input: {
     fromId: $fromId, toId: $toId, type: $type, status: $status, context: $context, reason: $reason
   }) {
