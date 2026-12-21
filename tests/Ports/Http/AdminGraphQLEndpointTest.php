@@ -4,9 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tests\Ports\Http;
 
+use App\Application\AddAlias\AddAlias;
+use App\Application\AddAlias\Data\AliasToAdd;
+use App\Application\AddAlias\Error\AliasTaken;
+use App\Application\AddNote\AddNote;
+use App\Application\AddNote\Data\NoteToAdd;
 use App\Application\ChangeMemory\ChangeMemory;
 use App\Application\ChangeMemory\Data\MemoryChanges;
 use App\Application\ChangeMemory\Error\FieldLocked;
+use App\Application\ChangeNote\ChangeNote;
+use App\Application\ChangeNote\Data\NoteChange;
 use App\Application\CreateMemory\CreateMemory;
 use App\Application\CreateMemory\Data\NewMemory;
 use App\Application\DeleteMemory\Data\MemoryToDelete;
@@ -16,6 +23,14 @@ use App\Application\GetMemory\Data\WhichMemory;
 use App\Application\GetMemory\GetMemory;
 use App\Application\GetMemory\ReadModel\LinkedMemory;
 use App\Application\GetMemory\ReadModel\MemoryView;
+use App\Application\LinkMemories\Data\LinkToMake;
+use App\Application\LinkMemories\Error\AlreadyLinked;
+use App\Application\LinkMemories\Error\LinkToItself;
+use App\Application\LinkMemories\LinkMemories;
+use App\Application\RemoveAlias\Data\AliasToRemove;
+use App\Application\RemoveAlias\RemoveAlias;
+use App\Application\RemoveNote\Data\NoteToRemove;
+use App\Application\RemoveNote\RemoveNote;
 use App\Application\RestoreMemory\Data\MemoryToRestore;
 use App\Application\RestoreMemory\Error\MergedAway;
 use App\Application\RestoreMemory\Error\NotDeleted;
@@ -24,8 +39,11 @@ use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
+use App\Application\UnlinkMemories\Data\LinkToRemove;
+use App\Application\UnlinkMemories\UnlinkMemories;
 use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\Memory\InvalidValue;
+use App\Domain\Memory\ItemRef;
 use App\Domain\Memory\Kind;
 use App\Domain\Memory\Link;
 use App\Domain\Memory\Maker;
@@ -58,10 +76,15 @@ final class AdminGraphQLEndpointTest extends TestCase
 {
     private const string MEMORY = 'owner/00000000-0000-7000-8000-000000000001';
     private const string PLACE = 'owner/00000000-0000-7000-8000-000000000002';
+    private const string NOTE = 'owner/00000000-0000-7000-8000-000000000003';
+    private const string LINK = 'owner/00000000-0000-7000-8000-000000000004';
+    private const string ALIAS = 'owner/00000000-0000-7000-8000-000000000005';
 
     public function testTheInputIsTheCommandByTheOwner(): void
     {
-        $create = StandIn::giving(new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')));
+        $create = StandIn::giving(
+            new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+        );
 
         self::send(self::query(
             'mutation($input: CreateBrainMemoryInput!) { createBrainMemory(input: $input) { actionId } }',
@@ -94,7 +117,7 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testTheMindIsTheOwnersUnlessSaid(): void
     {
-        $create = StandIn::giving(new Recorded(self::MEMORY, null));
+        $create = StandIn::giving(new Recorded(self::MEMORY, null, self::MEMORY));
 
         self::send(self::query(
             'mutation { createBrainMemory(input: {kind: NOTE, title: "Water meter", origin: "read it"}) { actionId } }',
@@ -115,7 +138,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             . '{ memory { id title } actionId userErrors { code } } }',
         ), [
             CreateMemory::class => StandIn::giving(
-                new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')),
+                new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
             ),
             GetMemory::class => $get,
         ]);
@@ -189,12 +212,14 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testAFieldLeftOutStaysAndOneGivenAsNullIsEmptied(): void
     {
-        $change = StandIn::giving(new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')));
+        $change = StandIn::giving(
+            new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+        );
 
         self::send(self::query(
             'mutation($input: ChangeBrainMemoryInput!) { changeBrainMemory(input: $input) { actionId } }',
             ['input' => [
-                'id' => self::MEMORY,
+                'memoryId' => self::MEMORY,
                 'title' => 'New title',
                 'why' => null,
                 'appliesWhen' => 'on rainy days',
@@ -220,10 +245,11 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testNothingGivenChangesNoField(): void
     {
-        $change = StandIn::giving(new Recorded(self::MEMORY, null));
+        $change = StandIn::giving(new Recorded(self::MEMORY, null, self::MEMORY));
 
         $answer = self::send(self::query(
-            'mutation { changeBrainMemory(input: {id: "' . self::MEMORY . '"}) { actionId userErrors { code } } }',
+            'mutation { changeBrainMemory(input: {memoryId: "' . self::MEMORY . '"}) '
+            . '{ actionId userErrors { code } } }',
         ), [ChangeMemory::class => $change]);
 
         self::assertEquals(new MemoryChanges(new By(Maker::Owner), self::MEMORY, []), $change->received());
@@ -238,11 +264,11 @@ final class AdminGraphQLEndpointTest extends TestCase
         $get = StandIn::giving(self::view());
 
         $answer = self::send(self::query(
-            'mutation { changeBrainMemory(input: {id: "' . self::MEMORY . '", title: "x"}) '
+            'mutation { changeBrainMemory(input: {memoryId: "' . self::MEMORY . '", title: "x"}) '
             . '{ memory { id } actionId userErrors { code } } }',
         ), [
             ChangeMemory::class => StandIn::giving(
-                new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')),
+                new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
             ),
             GetMemory::class => $get,
         ]);
@@ -257,15 +283,20 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testADeleteAndARestoreAreTheCommandsByTheOwner(): void
     {
-        $delete = StandIn::giving(new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')));
-        $restore = StandIn::giving(new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000008')));
+        $delete = StandIn::giving(
+            new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+        );
+        $restore = StandIn::giving(
+            new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000008'), self::MEMORY),
+        );
 
         $deleted = self::send(self::query(
-            'mutation { deleteBrainMemory(input: {id: "' . self::MEMORY . '", context: "the phone", reason: "no"}) '
-            . '{ actionId userErrors { code } } }',
+            'mutation { deleteBrainMemory(input: {memoryId: "' . self::MEMORY . '", context: "the phone",'
+            . ' reason: "no"}) { actionId userErrors { code } } }',
         ), [DeleteMemory::class => $delete]);
         $restored = self::send(self::query(
-            'mutation { restoreBrainMemory(input: {id: "' . self::MEMORY . '"}) { actionId userErrors { code } } }',
+            'mutation { restoreBrainMemory(input: {memoryId: "' . self::MEMORY . '"}) '
+            . '{ actionId userErrors { code } } }',
         ), [RestoreMemory::class => $restore]);
 
         self::assertEquals(
@@ -286,9 +317,9 @@ final class AdminGraphQLEndpointTest extends TestCase
     /** @return iterable<string, array{string, class-string, object, array<string, mixed>}> */
     public static function w4Refusals(): iterable
     {
-        $change = 'changeBrainMemory(input: {id: "' . self::MEMORY . '", title: "x"})';
-        $delete = 'deleteBrainMemory(input: {id: "' . self::MEMORY . '"})';
-        $restore = 'restoreBrainMemory(input: {id: "' . self::MEMORY . '"})';
+        $change = 'changeBrainMemory(input: {memoryId: "' . self::MEMORY . '", title: "x"})';
+        $delete = 'deleteBrainMemory(input: {memoryId: "' . self::MEMORY . '"})';
+        $restore = 'restoreBrainMemory(input: {memoryId: "' . self::MEMORY . '"})';
         yield 'a field the leading service fills' => [
             $change,
             ChangeMemory::class,
@@ -370,6 +401,548 @@ final class AdminGraphQLEndpointTest extends TestCase
         ), [$useCase => StandIn::giving($refusal)]);
 
         self::assertSame(['data' => [strstr($field, '(', true) => [
+            'memory' => null,
+            'actionId' => null,
+            'userErrors' => [$userError],
+        ]]], Responses::json($answer));
+    }
+
+    // W1: addBrainNote, changeBrainNote, removeBrainNote
+
+    public function testAddingANoteIsTheCommandByTheOwner(): void
+    {
+        $add = StandIn::giving(new Recorded(self::NOTE, null, self::MEMORY));
+
+        self::send(self::query(
+            'mutation($input: AddBrainNoteInput!) { addBrainNote(input: $input) { actionId } }',
+            ['input' => [
+                'memoryId' => self::MEMORY,
+                'text' => '123.45 m3',
+                'context' => 'the phone',
+                'reason' => 'read',
+            ]],
+        ), [AddNote::class => $add]);
+
+        self::assertEquals(
+            new NoteToAdd(new By(Maker::Owner, 'the phone', 'read'), self::MEMORY, '123.45 m3'),
+            $add->received(),
+        );
+    }
+
+    public function testChangingANoteIsTheCommandByTheOwner(): void
+    {
+        $change = StandIn::giving(new Recorded(self::NOTE, null, self::MEMORY));
+
+        self::send(self::query(
+            'mutation { changeBrainNote(input: {noteId: "' . self::NOTE . '", text: "123.54 m3"}) { actionId } }',
+        ), [ChangeNote::class => $change]);
+
+        self::assertEquals(new NoteChange(new By(Maker::Owner), self::NOTE, '123.54 m3'), $change->received());
+    }
+
+    public function testRemovingANoteIsTheCommandByTheOwner(): void
+    {
+        $remove = StandIn::giving(new Recorded(self::NOTE, null, self::MEMORY));
+
+        self::send(self::query(
+            'mutation { removeBrainNote(input: {noteId: "' . self::NOTE . '", reason: "wrong"}) { actionId } }',
+        ), [RemoveNote::class => $remove]);
+
+        self::assertEquals(new NoteToRemove(new By(Maker::Owner, null, 'wrong'), self::NOTE), $remove->received());
+    }
+
+    /** @return iterable<string, array{string, string, class-string}> */
+    public static function noteMutations(): iterable
+    {
+        yield 'add' => [
+            'addBrainNote(input: {memoryId: "' . self::MEMORY . '", text: "x"})',
+            'addBrainNote',
+            AddNote::class,
+        ];
+        yield 'change' => [
+            'changeBrainNote(input: {noteId: "' . self::NOTE . '", text: "x"})',
+            'changeBrainNote',
+            ChangeNote::class,
+        ];
+        yield 'remove' => [
+            'removeBrainNote(input: {noteId: "' . self::NOTE . '"})',
+            'removeBrainNote',
+            RemoveNote::class,
+        ];
+    }
+
+    /** @param class-string $useCase */
+    #[DataProvider('noteMutations')]
+    public function testTheMemoryOfANoteChangedIsReadWithTheActionToUndoItBy(
+        string $field,
+        string $name,
+        string $useCase,
+    ): void {
+        $get = StandIn::giving(self::view());
+
+        $answer = self::send(self::query(
+            "mutation { {$field} { memory { id } actionId userErrors { code } } }",
+        ), [
+            $useCase => StandIn::giving(
+                new Recorded(self::NOTE, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+            ),
+            GetMemory::class => $get,
+        ]);
+
+        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertSame(['data' => [$name => [
+            'memory' => ['id' => self::MEMORY],
+            'actionId' => '00000000-0000-7000-8000-000000000009',
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+    }
+
+    /** @return iterable<string, array{object, array<string, mixed>}> */
+    public static function noteRefusals(): iterable
+    {
+        yield 'a note without text' => [
+            new InvalidValue('text', 'is empty'),
+            ['path' => ['input', 'text'], 'code' => 'INVALID_VALUE', 'message' => 'text is empty'],
+        ];
+        yield 'a note that is not there' => [
+            new NotFound('note', self::NOTE),
+            ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no note ' . self::NOTE . '.'],
+        ];
+        yield 'a deleted memory' => [
+            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            [
+                'path' => null,
+                'code' => 'MEMORY_DELETED',
+                'message' => 'The memory ' . self::MEMORY . ' is deleted: nothing of it changes until it is restored.',
+            ],
+        ];
+        yield 'a row changed meanwhile' => [
+            new ChangedMeanwhile([]),
+            [
+                'path' => null,
+                'code' => 'CHANGED_MEANWHILE',
+                'message' => 'Something it changes was changed meanwhile: read it again and try again.',
+            ],
+        ];
+    }
+
+    /** @return iterable<string, array{string, string, class-string, object, array<string, mixed>}> */
+    public static function noteRefusalsOfEach(): iterable
+    {
+        foreach (self::noteMutations() as $mutation => [$field, $name, $useCase]) {
+            foreach (self::noteRefusals() as $refusal => [$error, $userError]) {
+                yield "{$mutation}: {$refusal}" => [$field, $name, $useCase, $error, $userError];
+            }
+        }
+    }
+
+    /**
+     * @param class-string $useCase
+     * @param array<string, mixed> $userError
+     */
+    #[DataProvider('noteRefusalsOfEach')]
+    public function testARefusalOfANoteMutationIsAUserError(
+        string $field,
+        string $name,
+        string $useCase,
+        object $refusal,
+        array $userError,
+    ): void {
+        $answer = self::send(self::query(
+            "mutation { {$field} { memory { id } actionId userErrors { path code message } } }",
+        ), [$useCase => StandIn::giving($refusal)]);
+
+        self::assertSame(['data' => [$name => [
+            'memory' => null,
+            'actionId' => null,
+            'userErrors' => [$userError],
+        ]]], Responses::json($answer));
+    }
+
+    public function testANoteStoreThatIsDownIsAGraphQLError(): void
+    {
+        $answer = self::send(
+            self::query('mutation { removeBrainNote(input: {noteId: "' . self::NOTE . '"}) { actionId } }'),
+            [RemoveNote::class => StandIn::giving(new BrokenPipe(new RuntimeException('down'), 'Remove'))],
+        );
+
+        $json = Responses::json($answer);
+        self::assertIsArray($json);
+        self::assertArrayHasKey('errors', $json);
+    }
+
+    // W2: addBrainAlias, removeBrainAlias
+
+    public function testTheAliasInputIsTheCommandByTheOwner(): void
+    {
+        $add = StandIn::giving(
+            new Recorded(self::ALIAS, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+        );
+
+        self::send(self::query(
+            'mutation($input: AddBrainAliasInput!) { addBrainAlias(input: $input) { actionId } }',
+            ['input' => [
+                'memoryId' => self::MEMORY,
+                'alias' => 'the Balaton loop',
+                'context' => 'the phone',
+                'reason' => 'what we call it',
+            ]],
+        ), [AddAlias::class => $add]);
+
+        self::assertEquals(
+            new AliasToAdd(new By(Maker::Owner, 'the phone', 'what we call it'), self::MEMORY, 'the Balaton loop'),
+            $add->received(),
+        );
+    }
+
+    public function testTheMemoryAnAliasWasAddedToIsReadWithTheActionToUndoItBy(): void
+    {
+        $get = StandIn::giving(self::view());
+
+        $answer = self::send(self::query(
+            'mutation { addBrainAlias(input: {memoryId: "' . self::MEMORY . '", alias: "the loop"}) '
+            . '{ memory { id } actionId userErrors { code } } }',
+        ), [
+            AddAlias::class => StandIn::giving(
+                new Recorded(self::ALIAS, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+            ),
+            GetMemory::class => $get,
+        ]);
+
+        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertSame(['data' => ['addBrainAlias' => [
+            'memory' => ['id' => self::MEMORY],
+            'actionId' => '00000000-0000-7000-8000-000000000009',
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+    }
+
+    /** @return iterable<string, array{object, array<string, mixed>}> */
+    public static function aliasRefusals(): iterable
+    {
+        yield 'a name that cannot be' => [
+            new InvalidValue('alias', 'is empty'),
+            ['path' => ['input', 'alias'], 'code' => 'INVALID_VALUE', 'message' => 'alias is empty'],
+        ];
+        yield 'a name the memory has' => [
+            new AliasTaken('The Balaton Loop', new ItemRef(Mind::Owner, TestRows::id(self::id(self::ALIAS)))),
+            [
+                'path' => ['input', 'alias'],
+                'code' => 'ALIAS_TAKEN',
+                'message' => 'The memory is already called "The Balaton Loop" (' . self::ALIAS . ').',
+            ],
+        ];
+        yield 'a memory that is not there' => [
+            new NotFound('memory', self::MEMORY),
+            ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no memory ' . self::MEMORY . '.'],
+        ];
+        yield 'a deleted memory' => [
+            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            [
+                'path' => null,
+                'code' => 'MEMORY_DELETED',
+                'message' => 'The memory ' . self::MEMORY . ' is deleted: nothing of it changes until it is restored.',
+            ],
+        ];
+        yield 'a row changed meanwhile' => [
+            new ChangedMeanwhile([]),
+            [
+                'path' => null,
+                'code' => 'CHANGED_MEANWHILE',
+                'message' => 'Something it changes was changed meanwhile: read it again and try again.',
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $userError */
+    #[DataProvider('aliasRefusals')]
+    public function testAnAliasRefusalIsAUserError(object $refusal, array $userError): void
+    {
+        $answer = self::send(self::query(
+            'mutation { addBrainAlias(input: {memoryId: "' . self::MEMORY . '", alias: "x"}) '
+            . '{ memory { id } actionId userErrors { path code message } } }',
+        ), [AddAlias::class => StandIn::giving($refusal)]);
+
+        self::assertSame(['data' => ['addBrainAlias' => [
+            'memory' => null,
+            'actionId' => null,
+            'userErrors' => [$userError],
+        ]]], Responses::json($answer));
+    }
+
+    public function testTheRemovedAliasIsTheCommandAndTheMemoryItWasOnIsRead(): void
+    {
+        $remove = StandIn::giving(
+            new Recorded(self::ALIAS, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+        );
+        $get = StandIn::giving(self::view());
+
+        $answer = self::send(self::query(
+            'mutation { removeBrainAlias(input: {aliasId: "' . self::ALIAS . '", context: "the phone"}) '
+            . '{ memory { id } actionId userErrors { code } } }',
+        ), [RemoveAlias::class => $remove, GetMemory::class => $get]);
+
+        self::assertEquals(new AliasToRemove(new By(Maker::Owner, 'the phone'), self::ALIAS), $remove->received());
+        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertSame(['data' => ['removeBrainAlias' => [
+            'memory' => ['id' => self::MEMORY],
+            'actionId' => '00000000-0000-7000-8000-000000000009',
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+    }
+
+    /** @param array<string, mixed> $userError */
+    #[DataProvider('aliasRemovalRefusals')]
+    public function testARemovalRefusalIsAUserError(object $refusal, array $userError): void
+    {
+        $answer = self::send(self::query(
+            'mutation { removeBrainAlias(input: {aliasId: "' . self::ALIAS . '"}) '
+            . '{ memory { id } actionId userErrors { path code message } } }',
+        ), [RemoveAlias::class => StandIn::giving($refusal)]);
+
+        self::assertSame(['data' => ['removeBrainAlias' => [
+            'memory' => null,
+            'actionId' => null,
+            'userErrors' => [$userError],
+        ]]], Responses::json($answer));
+    }
+
+    /** @return iterable<string, array{object, array<string, mixed>}> */
+    public static function aliasRemovalRefusals(): iterable
+    {
+        yield 'an alias that is not there' => [
+            new NotFound('alias', self::ALIAS),
+            ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no alias ' . self::ALIAS . '.'],
+        ];
+        yield 'an id that is no alias' => [
+            new InvalidValue('alias_id', 'is not a memory: mind/id, as owner/<id>'),
+            [
+                'path' => ['input', 'aliasId'],
+                'code' => 'INVALID_VALUE',
+                'message' => 'aliasId is not a memory: mind/id, as owner/<id>',
+            ],
+        ];
+        yield 'a deleted memory' => [
+            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            [
+                'path' => null,
+                'code' => 'MEMORY_DELETED',
+                'message' => 'The memory ' . self::MEMORY . ' is deleted: nothing of it changes until it is restored.',
+            ],
+        ];
+    }
+
+    // W3: linkBrainMemories, unlinkBrainMemories
+
+    public function testTheLinkInputIsTheCommandByTheOwner(): void
+    {
+        $link = StandIn::giving(
+            new Recorded(self::LINK, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+        );
+
+        self::send(self::query(
+            'mutation($input: LinkBrainMemoriesInput!) { linkBrainMemories(input: $input) { actionId } }',
+            ['input' => [
+                'fromId' => self::MEMORY,
+                'toId' => self::PLACE,
+                'type' => 'PART_OF',
+                'status' => 'PROPOSED',
+                'context' => 'the phone',
+                'reason' => 'it is part of it',
+            ]],
+        ), [LinkMemories::class => $link]);
+
+        self::assertEquals(new LinkToMake(
+            new By(Maker::Owner, 'the phone', 'it is part of it'),
+            self::MEMORY,
+            self::PLACE,
+            'part_of',
+            'proposed',
+        ), $link->received());
+    }
+
+    public function testALinkIsConfirmedUnlessSaid(): void
+    {
+        $link = StandIn::giving(new Recorded(self::LINK, null, self::MEMORY));
+
+        self::send(self::query(
+            'mutation { linkBrainMemories(input: {fromId: "' . self::MEMORY . '", toId: "' . self::PLACE
+            . '", type: ABOUT}) { actionId } }',
+        ), [LinkMemories::class => $link]);
+
+        self::assertEquals(
+            new LinkToMake(new By(Maker::Owner), self::MEMORY, self::PLACE, 'about', 'confirmed'),
+            $link->received(),
+        );
+    }
+
+    public function testTheMemoryLinkedFromIsReadWithTheActionToUndoItBy(): void
+    {
+        $get = StandIn::giving(self::view());
+
+        $answer = self::send(self::query(
+            'mutation { linkBrainMemories(input: {fromId: "' . self::MEMORY . '", toId: "' . self::PLACE
+            . '", type: ABOUT}) { memory { id } actionId userErrors { code } } }',
+        ), [
+            LinkMemories::class => StandIn::giving(
+                new Recorded(self::LINK, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+            ),
+            GetMemory::class => $get,
+        ]);
+
+        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertSame(['data' => ['linkBrainMemories' => [
+            'memory' => ['id' => self::MEMORY],
+            'actionId' => '00000000-0000-7000-8000-000000000009',
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+    }
+
+    /** @return iterable<string, array{object, array<string, mixed>}> */
+    public static function linkRefusals(): iterable
+    {
+        yield 'a memory that is not there' => [
+            new NotFound('memory', self::PLACE),
+            ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no memory ' . self::PLACE . '.'],
+        ];
+        yield 'a deleted memory' => [
+            new MemoryIsDeleted(self::ref(self::PLACE)),
+            [
+                'path' => null,
+                'code' => 'MEMORY_DELETED',
+                'message' => 'The memory ' . self::PLACE . ' is deleted: nothing of it changes until it is restored.',
+            ],
+        ];
+        yield 'a memory linked to itself' => [
+            new LinkToItself(self::ref(self::MEMORY)),
+            [
+                'path' => null,
+                'code' => 'LINK_TO_ITSELF',
+                'message' => 'The memory ' . self::MEMORY . " can't be linked to itself.",
+            ],
+        ];
+        yield 'a link that is already there' => [
+            new AlreadyLinked(new ItemRef(Mind::Owner, TestRows::id('00000000-0000-7000-8000-000000000004'))),
+            [
+                'path' => null,
+                'code' => 'ALREADY_LINKED',
+                'message' => 'The two memories already have this link: owner/00000000-0000-7000-8000-000000000004.',
+            ],
+        ];
+        yield 'a type a merge makes' => [
+            new InvalidValue('type', '"merged_into" is made by merging two memories, not by hand'),
+            [
+                'path' => ['input', 'type'],
+                'code' => 'INVALID_VALUE',
+                'message' => 'type "merged_into" is made by merging two memories, not by hand',
+            ],
+        ];
+        yield 'a row changed meanwhile' => [
+            new ChangedMeanwhile([]),
+            [
+                'path' => null,
+                'code' => 'CHANGED_MEANWHILE',
+                'message' => 'Something it changes was changed meanwhile: read it again and try again.',
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $userError */
+    #[DataProvider('linkRefusals')]
+    public function testALinkRefusalIsAUserError(object $refusal, array $userError): void
+    {
+        $answer = self::send(self::query(
+            'mutation { linkBrainMemories(input: {fromId: "' . self::MEMORY . '", toId: "' . self::PLACE
+            . '", type: ABOUT}) { memory { id } actionId userErrors { path code message } } }',
+        ), [LinkMemories::class => StandIn::giving($refusal)]);
+
+        self::assertSame(['data' => ['linkBrainMemories' => [
+            'memory' => null,
+            'actionId' => null,
+            'userErrors' => [$userError],
+        ]]], Responses::json($answer));
+    }
+
+    public function testAStoreThatIsDownWhenLinkingIsAGraphQLError(): void
+    {
+        $answer = self::send(self::query(
+            'mutation { linkBrainMemories(input: {fromId: "' . self::MEMORY . '", toId: "' . self::PLACE
+            . '", type: ABOUT}) { actionId } }',
+        ), [LinkMemories::class => StandIn::giving(new BrokenPipe(new RuntimeException('down'), 'RecordLink'))]);
+
+        $json = Responses::json($answer);
+        self::assertIsArray($json);
+        self::assertArrayHasKey('errors', $json);
+    }
+
+    public function testTheUnlinkInputIsTheCommandByTheOwner(): void
+    {
+        $unlink = StandIn::giving(
+            new Recorded(self::LINK, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+        );
+        $get = StandIn::giving(self::view());
+
+        $answer = self::send(self::query(
+            'mutation($input: UnlinkBrainMemoriesInput!) { unlinkBrainMemories(input: $input) '
+            . '{ memory { id } actionId userErrors { code } } }',
+            ['input' => ['linkId' => self::LINK, 'context' => 'the phone', 'reason' => 'it was wrong']],
+        ), [UnlinkMemories::class => $unlink, GetMemory::class => $get]);
+
+        self::assertEquals(
+            new LinkToRemove(new By(Maker::Owner, 'the phone', 'it was wrong'), self::LINK),
+            $unlink->received(),
+        );
+        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertSame(['data' => ['unlinkBrainMemories' => [
+            'memory' => ['id' => self::MEMORY],
+            'actionId' => '00000000-0000-7000-8000-000000000009',
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+    }
+
+    /** @return iterable<string, array{object, array<string, mixed>}> */
+    public static function unlinkRefusals(): iterable
+    {
+        yield 'a link that is not there' => [
+            new NotFound('link', self::LINK),
+            ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no link ' . self::LINK . '.'],
+        ];
+        yield 'an id that is no link' => [
+            new InvalidValue('link_id', 'is not a memory: mind/id, as owner/<id>'),
+            [
+                'path' => ['input', 'linkId'],
+                'code' => 'INVALID_VALUE',
+                'message' => 'linkId is not a memory: mind/id, as owner/<id>',
+            ],
+        ];
+        yield 'a deleted memory it goes from' => [
+            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            [
+                'path' => null,
+                'code' => 'MEMORY_DELETED',
+                'message' => 'The memory ' . self::MEMORY . ' is deleted: nothing of it changes until it is restored.',
+            ],
+        ];
+        yield 'a row changed meanwhile' => [
+            new ChangedMeanwhile([]),
+            [
+                'path' => null,
+                'code' => 'CHANGED_MEANWHILE',
+                'message' => 'Something it changes was changed meanwhile: read it again and try again.',
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $userError */
+    #[DataProvider('unlinkRefusals')]
+    public function testAnUnlinkRefusalIsAUserError(object $refusal, array $userError): void
+    {
+        $answer = self::send(self::query(
+            'mutation { unlinkBrainMemories(input: {linkId: "' . self::LINK . '"}) '
+            . '{ memory { id } actionId userErrors { path code message } } }',
+        ), [UnlinkMemories::class => StandIn::giving($refusal)]);
+
+        self::assertSame(['data' => ['unlinkBrainMemories' => [
             'memory' => null,
             'actionId' => null,
             'userErrors' => [$userError],

@@ -16,7 +16,9 @@ Feature: Restore a memory
     Given "The bike" has been deleted
     When the owner restores "The bike"
     Then "The bike" is not deleted
-    And the note "Cube Attain, bought 2023" is still kept
+    And the notes of "The bike" are, oldest first:
+      | text                     | by    |
+      | Cube Attain, bought 2023 | owner |
     And it is recorded as one action by the owner: restore topic "The bike"
 
   Scenario: A memory that isn't deleted can't be restored
@@ -26,8 +28,7 @@ Feature: Restore a memory
 
   Scenario: A memory merged into another is unmerged, not restored
     Given the owner has a topic called "Bicycle"
-    And "The bike" has been linked merged_into to "Bicycle"
-    And "The bike" has been deleted
+    And "The bike" has been merged into "Bicycle"
     When the owner restores "The bike"
     Then it is refused: "The bike" was merged into "Bicycle"
     And nothing is recorded

@@ -9,7 +9,6 @@ use App\Application\DeleteMemory\DeleteMemory;
 use App\Application\DeleteMemory\Error\AlreadyDeleted;
 use App\Application\Shared\Data\By;
 use App\Domain\Memory\Maker;
-use App\Domain\Memory\MemoryStore;
 use Behat\Behat\Context\Context;
 use Behat\Step\Then;
 use Behat\Step\When;
@@ -25,7 +24,6 @@ final class DeleteMemoryContext implements Context
         private readonly Named $named,
         private readonly Kept $kept,
         private readonly LastResult $lastResult,
-        private readonly MemoryStore $store,
     ) {
     }
 
@@ -45,14 +43,6 @@ final class DeleteMemoryContext implements Context
     public function isDeleted(string $title): void
     {
         Assert::true($this->kept->memory($title)->isDeleted());
-    }
-
-    #[Then('the note :text is still kept')]
-    public function theNoteIsStillKept(string $text): void
-    {
-        $ref = $this->named->memory($text);
-        $note = $this->store->note($ref->mind, $ref->id);
-        Assert::notNull($note, "The note \"{$text}\" is gone");
     }
 
     #[Then('it is refused: :title was deleted before')]

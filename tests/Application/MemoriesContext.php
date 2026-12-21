@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tests\Application;
 
+use App\Application\AddAlias\AddAlias;
+use App\Application\AddAlias\Data\AliasToAdd;
+use App\Application\AddNote\AddNote;
+use App\Application\AddNote\Data\NoteToAdd;
 use App\Application\CreateMemory\CreateMemory;
 use App\Application\CreateMemory\Data\NewMemory;
 use App\Application\DeleteMemory\Data\MemoryToDelete;
 use App\Application\DeleteMemory\DeleteMemory;
+use App\Application\LinkMemories\Data\LinkToMake;
+use App\Application\LinkMemories\LinkMemories;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
 use App\Application\Shared\Recorder;
@@ -31,9 +37,9 @@ use Webmozart\Assert\Assert;
  * Memories a scenario starts with, named by their titles, and what any scenario checks about a
  * memory. Memories are made through CreateMemory, as the owner (or Claude, in its own mind).
  *
- * The notes, references, aliases and links a scenario starts with are recorded as rows
- * here, as the owner, until the use case that makes each is ported (AddNote, AddReference,
- * AddAlias, LinkMemories): the task porting one switches its `Given` to run it.
+ * The references and merges a scenario starts with are recorded as rows here, as the owner,
+ * until the use case that makes each is ported (AddReference, MergeMemories): the task porting one
+ * switches its `Given` to run it.
  */
 final class MemoriesContext implements Context
 {
@@ -124,17 +130,31 @@ final class MemoriesContext implements Context
         ));
     }
 
+    /** Recorded as rows, as a merge leaves them (its `merged_into` link, the memory deleted), until W7 ports merging. */
+    #[Given(':from has been merged into :to')]
+    public function hasBeenMergedInto(string $from, string $to): void
+    {
+        $memory = $this->kept->memory($from);
+        $before = $memory->toRow();
+        $now = Moment::write($this->clock->now());
+        $into = $this->named->memory($to);
+        $this->setUp([
+            RowChange::add(Table::Links, TestRows::link($this->store->nextId(), $memory->ref, $into, [
+                'type' => 'merged_into',
+                'made_by' => 'owner',
+                'made_at' => $now,
+            ])),
+            RowChange::update(Table::Memories, $before, [...$before, 'deleted_at' => $now]),
+        ]);
+    }
+
     #[Given(':title has the note :text')]
     public function hasTheNote(string $title, string $text): void
     {
-        $memory = $this->named->memory($title);
-        $id = $this->store->nextId();
-        $this->setUp([RowChange::add(Table::Notes, TestRows::note($id, $memory, [
-            'text' => $text,
-            'made_by' => 'owner',
-            'written_at' => Moment::write($this->clock->now()),
-        ]))]);
-        $this->named->name($text, self::ref($memory, $id));
+        $this->named->name($text, $this->done(fn (): mixed => $this->pipelines->run(
+            AddNote::class,
+            new NoteToAdd(new By(Maker::Owner), $this->named->ref($title), $text),
+        )));
     }
 
     #[Given(':title has the reference :address')]
@@ -153,23 +173,25 @@ final class MemoriesContext implements Context
     #[Given(':title is also known as :alias')]
     public function isAlsoKnownAs(string $title, string $alias): void
     {
-        $memory = $this->named->memory($title);
-        $id = $this->store->nextId();
-        $this->setUp([RowChange::add(Table::Aliases, TestRows::alias($id, $memory, ['alias' => $alias]))]);
-        $this->named->name($alias, self::ref($memory, $id));
+        $this->named->name($alias, $this->done(fn (): mixed => $this->pipelines->run(
+            AddAlias::class,
+            new AliasToAdd(new By(Maker::Owner), $this->named->ref($title), $alias),
+        )));
     }
 
     #[Given(':from has been linked :type to :to')]
     public function hasBeenLinked(string $from, string $type, string $to): void
     {
-        $memory = $this->named->memory($from);
-        $id = $this->store->nextId();
-        $this->setUp([RowChange::add(Table::Links, TestRows::link($id, $memory, $this->named->memory($to), [
-            'type' => $type,
-            'made_by' => 'owner',
-            'made_at' => Moment::write($this->clock->now()),
-        ]))]);
-        $this->named->name("{$from} {$type} {$to}", self::ref($memory, $id));
+        $this->named->name("{$from} {$type} {$to}", $this->done(fn (): mixed => $this->pipelines->run(
+            LinkMemories::class,
+            new LinkToMake(new By(Maker::Owner), $this->named->ref($from), $this->named->ref($to), $type),
+        )));
+    }
+
+    #[Then(':title is called :name')]
+    public function isCalled(string $title, string $name): void
+    {
+        Assert::same($this->kept->memory($title)->title, $name);
     }
 
     #[Then('there is a :kind called :title in the owner\'s mind, made by the owner')]

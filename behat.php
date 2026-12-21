@@ -2,14 +2,21 @@
 
 declare(strict_types=1);
 
+use App\Tests\Application\AddAliasContext;
+use App\Tests\Application\AddNoteContext;
 use App\Tests\Application\ChangeLogContext;
 use App\Tests\Application\ChangeMemoryContext;
+use App\Tests\Application\ChangeNoteContext;
 use App\Tests\Application\CreateMemoryContext;
 use App\Tests\Application\DeleteMemoryContext;
 use App\Tests\Application\GetMemoryContext;
+use App\Tests\Application\LinkMemoriesContext;
 use App\Tests\Application\MemoriesContext;
 use App\Tests\Application\RefusalsContext;
+use App\Tests\Application\RemoveAliasContext;
+use App\Tests\Application\RemoveNoteContext;
 use App\Tests\Application\RestoreMemoryContext;
+use App\Tests\Application\UnlinkMemoriesContext;
 use App\Tests\TestContainer;
 use Behat\Config\Config;
 use Behat\Config\Profile;
@@ -33,6 +40,13 @@ return new Config()->withProfile(
             // one per use case
             CreateMemoryContext::class,
             GetMemoryContext::class,
+            AddNoteContext::class,
+            ChangeNoteContext::class,
+            RemoveNoteContext::class,
+            AddAliasContext::class,
+            RemoveAliasContext::class,
+            LinkMemoriesContext::class,
+            UnlinkMemoriesContext::class,
             ChangeMemoryContext::class,
             DeleteMemoryContext::class,
             RestoreMemoryContext::class,

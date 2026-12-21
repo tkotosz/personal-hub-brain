@@ -62,13 +62,13 @@ final readonly class ChangeBrainMemoryMutation
         }
         $recorded = $this->pipelines->run(ChangeMemory::class, new MemoryChanges(
             $this->caller->by(Arguments::string($input, 'context'), Arguments::string($input, 'reason')),
-            Arguments::string($input, 'id') ?? '',
+            Arguments::string($input, 'memoryId') ?? '',
             $fields,
         ));
 
         return match (true) {
             $recorded instanceof Recorded => [
-                'memory' => $this->shapes->memoryAt($recorded->ref),
+                'memory' => $this->shapes->memoryAt($recorded->memory),
                 'actionId' => $recorded->action?->asString(),
                 'userErrors' => [],
             ],

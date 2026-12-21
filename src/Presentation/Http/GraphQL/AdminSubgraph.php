@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http\GraphQL;
 
+use App\Presentation\Http\GraphQL\Fields\AddBrainAliasMutation;
+use App\Presentation\Http\GraphQL\Fields\AddBrainNoteMutation;
 use App\Presentation\Http\GraphQL\Fields\BrainMemoryQuery;
 use App\Presentation\Http\GraphQL\Fields\ChangeBrainMemoryMutation;
+use App\Presentation\Http\GraphQL\Fields\ChangeBrainNoteMutation;
 use App\Presentation\Http\GraphQL\Fields\CreateBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\DeleteBrainMemoryMutation;
+use App\Presentation\Http\GraphQL\Fields\LinkBrainMemoriesMutation;
+use App\Presentation\Http\GraphQL\Fields\RemoveBrainAliasMutation;
+use App\Presentation\Http\GraphQL\Fields\RemoveBrainNoteMutation;
 use App\Presentation\Http\GraphQL\Fields\RestoreBrainMemoryMutation;
+use App\Presentation\Http\GraphQL\Fields\UnlinkBrainMemoriesMutation;
 use Tkotosz\GraphQLFederation\Subgraph;
 
 use function Safe\file_get_contents;
@@ -29,6 +36,13 @@ final class AdminSubgraph
         private readonly ChangeBrainMemoryMutation $changeBrainMemory,
         private readonly DeleteBrainMemoryMutation $deleteBrainMemory,
         private readonly RestoreBrainMemoryMutation $restoreBrainMemory,
+        private readonly AddBrainNoteMutation $addBrainNote,
+        private readonly ChangeBrainNoteMutation $changeBrainNote,
+        private readonly RemoveBrainNoteMutation $removeBrainNote,
+        private readonly AddBrainAliasMutation $addBrainAlias,
+        private readonly RemoveBrainAliasMutation $removeBrainAlias,
+        private readonly LinkBrainMemoriesMutation $linkBrainMemories,
+        private readonly UnlinkBrainMemoriesMutation $unlinkBrainMemories,
     ) {
     }
 
@@ -46,6 +60,18 @@ final class AdminSubgraph
                     => ($this->deleteBrainMemory)($args),
                 'Mutation.restoreBrainMemory' => fn (mixed $root, array $args): array
                     => ($this->restoreBrainMemory)($args),
+                'Mutation.addBrainNote' => fn (mixed $root, array $args): array => ($this->addBrainNote)($args),
+                'Mutation.changeBrainNote' => fn (mixed $root, array $args): array
+                    => ($this->changeBrainNote)($args),
+                'Mutation.removeBrainNote' => fn (mixed $root, array $args): array
+                    => ($this->removeBrainNote)($args),
+                'Mutation.addBrainAlias' => fn (mixed $root, array $args): array => ($this->addBrainAlias)($args),
+                'Mutation.removeBrainAlias' => fn (mixed $root, array $args): array
+                    => ($this->removeBrainAlias)($args),
+                'Mutation.linkBrainMemories' => fn (mixed $root, array $args): array
+                    => ($this->linkBrainMemories)($args),
+                'Mutation.unlinkBrainMemories' => fn (mixed $root, array $args): array
+                    => ($this->unlinkBrainMemories)($args),
             ],
         );
     }

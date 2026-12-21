@@ -65,12 +65,6 @@ final class ChangeMemoryContext implements Context
         Assert::same($refusal->sentence(), $sentence);
     }
 
-    #[Then(':title is called :name')]
-    public function isCalled(string $title, string $name): void
-    {
-        Assert::same($this->kept->memory($title)->title, $name);
-    }
-
     #[Then('the :field of :title is :value')]
     public function theFieldIs(string $field, string $title, string $value): void
     {

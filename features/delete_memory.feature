@@ -14,7 +14,9 @@ Feature: Delete a memory
   Scenario: A memory is deleted and kept
     When the owner deletes "Old wifi password hint"
     Then "Old wifi password hint" is deleted
-    And the note "the one on the router" is still kept
+    And the notes of "Old wifi password hint" are, oldest first:
+      | text                  | by    |
+      | the one on the router | owner |
     And it is recorded as one action by the owner: delete note "Old wifi password hint"
 
   Scenario: A memory is deleted once
