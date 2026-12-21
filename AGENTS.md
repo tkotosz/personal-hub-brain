@@ -89,9 +89,13 @@ case copies its shape.
   (`Domain/Memory/MemoryStore`). A change is `RowChange`s recorded as one action by the
   `Recorder`, with who asked (`Application/Shared/Data/By`) and why; nothing writes the tables
   otherwise. Shared steps live in `Application/Shared/` (`Memories` finds the memory a request
-  names, `MemoryFields` reads a request's fields, `RecordMemory`, `CheckPointedMemories`); shared
-  errors in `Application/Shared/Error/` (`NotFound`, `MemoryIsDeleted`), beside the domain's
-  `InvalidValue` and `ChangedMeanwhile`.
+  names, `Items` the note, reference, alias or link it names on a memory that is not deleted,
+  `MemoryFields` reads a request's fields, `RecordMemory`, `RecordItem` with `ItemToRecord`,
+  `CheckPointedMemories`); shared errors in `Application/Shared/Error/` (`NotFound`,
+  `MemoryIsDeleted`), beside the domain's `InvalidValue` and `ChangedMeanwhile`.
+- A change gives `Recorded`: the ref of what it made or changed (the memory, or the item), the
+  action, and the memory it is on. Mutation payloads read `memory`; Behat Givens name things by
+  `ref`.
 - A use case that only reads has a read model (`ReadModel/`) with its own adapter pair:
   `Infrastructure/Postgres/Postgres<Name>` reading through `PostgresRows` (rows in the change log's
   shape) and `Infrastructure/Memory/InMemory<Name>` over `InMemoryMemoryStore::table()`, both
@@ -102,7 +106,9 @@ case copies its shape.
   `<Field>Mutation`), given to `AdminSubgraph` and listed in its resolvers. Arguments are read
   with `Arguments`, values shaped with `Shapes`, domain errors answered with `UserErrors`. Types
   are prefixed `Brain`; an item's id is `<mind>/<uuid>`; a mutation's payload gives the memory (read
-  when asked for) and the `actionId` to undo it by.
+  when asked for) and the `actionId` to undo it by. Inputs name the memory `memoryId` and an item
+  `<item>Id`; the use cases read them under the field names `memory` and `<item>_id`, so a refusal's
+  path (`UserErrors`: camelCase, or its map) names the input field.
 - Behat: `MemoriesContext` makes the memories a scenario starts with; `Named` (things by what the
   scenario calls them), `Kept` (a memory as the store keeps it now), `Run` (runs the `When`'s use
   case), `ChangeLogContext` and `RefusalsContext` hold the steps every feature shares.
