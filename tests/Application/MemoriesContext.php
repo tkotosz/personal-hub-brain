@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Application;
 
+use App\Application\AddNote\AddNote;
+use App\Application\AddNote\Data\NoteToAdd;
 use App\Application\CreateMemory\CreateMemory;
 use App\Application\CreateMemory\Data\NewMemory;
 use App\Application\Shared\Data\By;
@@ -30,7 +32,7 @@ use Webmozart\Assert\Assert;
  * memory. Memories are made through CreateMemory, as the owner (or Claude, in its own mind).
  *
  * The notes, references, aliases, links and deletions a scenario starts with are recorded as rows
- * here, as the owner, until the use case that makes each is ported (AddNote, AddReference,
+ * here, as the owner, until the use case that makes each is ported (AddReference,
  * AddAlias, LinkMemories, DeleteMemory): the task porting one switches its `Given` to run it.
  */
 final class MemoriesContext implements Context
@@ -128,14 +130,10 @@ final class MemoriesContext implements Context
     #[Given(':title has the note :text')]
     public function hasTheNote(string $title, string $text): void
     {
-        $memory = $this->named->memory($title);
-        $id = $this->store->nextId();
-        $this->setUp([RowChange::add(Table::Notes, TestRows::note($id, $memory, [
-            'text' => $text,
-            'made_by' => 'owner',
-            'written_at' => Moment::write($this->clock->now()),
-        ]))]);
-        $this->named->name($text, self::ref($memory, $id));
+        $this->named->name($text, $this->done(fn (): mixed => $this->pipelines->run(
+            AddNote::class,
+            new NoteToAdd(new By(Maker::Owner), $this->named->ref($title), $text),
+        )));
     }
 
     #[Given(':title has the reference :address')]
