@@ -166,6 +166,15 @@ make down
 
 In personal-hub, `make contract-verify` checks it with the other services.
 
+## Importing memories
+
+`brain:import <file>` brings memories in exactly as they were: a JSON file of rows in the change
+log's shape (`{"memories": [...], "notes": [...], "aliases": [...], "references": [...],
+"links": [...]}`), ids, makers and times kept, recorded as one action of the system (undo it to
+take the whole import back). It refuses anything already there and any memory pointed at that is
+neither in the file nor in the brain; `--dry-run` checks only; `--context` and `--reason` are kept
+with the action.
+
 ## Failed runs
 
 A run where a step threw (a request, a command, a use case run from a resolver or the event
