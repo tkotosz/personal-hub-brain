@@ -4,12 +4,22 @@ declare(strict_types=1);
 
 namespace App\Tests\Ports\Http;
 
+use App\Application\ChangeMemory\ChangeMemory;
+use App\Application\ChangeMemory\Data\MemoryChanges;
+use App\Application\ChangeMemory\Error\FieldLocked;
 use App\Application\CreateMemory\CreateMemory;
 use App\Application\CreateMemory\Data\NewMemory;
+use App\Application\DeleteMemory\Data\MemoryToDelete;
+use App\Application\DeleteMemory\DeleteMemory;
+use App\Application\DeleteMemory\Error\AlreadyDeleted;
 use App\Application\GetMemory\Data\WhichMemory;
 use App\Application\GetMemory\GetMemory;
 use App\Application\GetMemory\ReadModel\LinkedMemory;
 use App\Application\GetMemory\ReadModel\MemoryView;
+use App\Application\RestoreMemory\Data\MemoryToRestore;
+use App\Application\RestoreMemory\Error\MergedAway;
+use App\Application\RestoreMemory\Error\NotDeleted;
+use App\Application\RestoreMemory\RestoreMemory;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
 use App\Application\Shared\Error\MemoryIsDeleted;
@@ -169,6 +179,197 @@ final class AdminGraphQLEndpointTest extends TestCase
         ), [CreateMemory::class => StandIn::giving($refusal)]);
 
         self::assertSame(['data' => ['createBrainMemory' => [
+            'memory' => null,
+            'actionId' => null,
+            'userErrors' => [$userError],
+        ]]], Responses::json($answer));
+    }
+
+    // W4: changeBrainMemory, deleteBrainMemory, restoreBrainMemory
+
+    public function testAFieldLeftOutStaysAndOneGivenAsNullIsEmptied(): void
+    {
+        $change = StandIn::giving(new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')));
+
+        self::send(self::query(
+            'mutation($input: ChangeBrainMemoryInput!) { changeBrainMemory(input: $input) { actionId } }',
+            ['input' => [
+                'id' => self::MEMORY,
+                'title' => 'New title',
+                'why' => null,
+                'appliesWhen' => 'on rainy days',
+                'happenedInId' => null,
+                'happenedShape' => ['type' => 'Point', 'coordinates' => [19.04, 47.5]],
+                'recordedShape' => null,
+                'properties' => ['sport' => 'cycling'],
+                'context' => 'the phone',
+                'reason' => 'fixing it',
+            ]],
+        ), [ChangeMemory::class => $change]);
+
+        self::assertEquals(new MemoryChanges(new By(Maker::Owner, 'the phone', 'fixing it'), self::MEMORY, [
+            'title' => 'New title',
+            'why' => null,
+            'applies_when' => 'on rainy days',
+            'happened_in' => null,
+            'happened_shape' => '{"type":"Point","coordinates":[19.04,47.5]}',
+            'recorded_shape' => null,
+            'properties' => ['sport' => 'cycling'],
+        ]), $change->received());
+    }
+
+    public function testNothingGivenChangesNoField(): void
+    {
+        $change = StandIn::giving(new Recorded(self::MEMORY, null));
+
+        $answer = self::send(self::query(
+            'mutation { changeBrainMemory(input: {id: "' . self::MEMORY . '"}) { actionId userErrors { code } } }',
+        ), [ChangeMemory::class => $change]);
+
+        self::assertEquals(new MemoryChanges(new By(Maker::Owner), self::MEMORY, []), $change->received());
+        self::assertSame(
+            ['data' => ['changeBrainMemory' => ['actionId' => null, 'userErrors' => []]]],
+            Responses::json($answer),
+        );
+    }
+
+    public function testTheMemoryChangedIsReadWithTheActionToUndoItBy(): void
+    {
+        $get = StandIn::giving(self::view());
+
+        $answer = self::send(self::query(
+            'mutation { changeBrainMemory(input: {id: "' . self::MEMORY . '", title: "x"}) '
+            . '{ memory { id } actionId userErrors { code } } }',
+        ), [
+            ChangeMemory::class => StandIn::giving(
+                new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')),
+            ),
+            GetMemory::class => $get,
+        ]);
+
+        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertSame(['data' => ['changeBrainMemory' => [
+            'memory' => ['id' => self::MEMORY],
+            'actionId' => '00000000-0000-7000-8000-000000000009',
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+    }
+
+    public function testADeleteAndARestoreAreTheCommandsByTheOwner(): void
+    {
+        $delete = StandIn::giving(new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')));
+        $restore = StandIn::giving(new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000008')));
+
+        $deleted = self::send(self::query(
+            'mutation { deleteBrainMemory(input: {id: "' . self::MEMORY . '", context: "the phone", reason: "no"}) '
+            . '{ actionId userErrors { code } } }',
+        ), [DeleteMemory::class => $delete]);
+        $restored = self::send(self::query(
+            'mutation { restoreBrainMemory(input: {id: "' . self::MEMORY . '"}) { actionId userErrors { code } } }',
+        ), [RestoreMemory::class => $restore]);
+
+        self::assertEquals(
+            new MemoryToDelete(new By(Maker::Owner, 'the phone', 'no'), self::MEMORY),
+            $delete->received(),
+        );
+        self::assertEquals(new MemoryToRestore(new By(Maker::Owner), self::MEMORY), $restore->received());
+        self::assertSame(['data' => ['deleteBrainMemory' => [
+            'actionId' => '00000000-0000-7000-8000-000000000009',
+            'userErrors' => [],
+        ]]], Responses::json($deleted));
+        self::assertSame(['data' => ['restoreBrainMemory' => [
+            'actionId' => '00000000-0000-7000-8000-000000000008',
+            'userErrors' => [],
+        ]]], Responses::json($restored));
+    }
+
+    /** @return iterable<string, array{string, class-string, object, array<string, mixed>}> */
+    public static function w4Refusals(): iterable
+    {
+        $change = 'changeBrainMemory(input: {id: "' . self::MEMORY . '", title: "x"})';
+        $delete = 'deleteBrainMemory(input: {id: "' . self::MEMORY . '"})';
+        $restore = 'restoreBrainMemory(input: {id: "' . self::MEMORY . '"})';
+        yield 'a field the leading service fills' => [
+            $change,
+            ChangeMemory::class,
+            new FieldLocked('title', Kind::Activity, 'activities'),
+            [
+                'path' => null,
+                'code' => 'FIELD_LOCKED',
+                'message' => "This activity's title follows the activities service: change it there, or add an alias.",
+            ],
+        ];
+        yield 'a change to a deleted memory' => [
+            $change,
+            ChangeMemory::class,
+            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            [
+                'path' => null,
+                'code' => 'MEMORY_DELETED',
+                'message' => 'The memory ' . self::MEMORY . ' is deleted: nothing of it changes until it is restored.',
+            ],
+        ];
+        yield 'a memory already deleted' => [
+            $delete,
+            DeleteMemory::class,
+            new AlreadyDeleted(self::ref(self::MEMORY)),
+            [
+                'path' => null,
+                'code' => 'ALREADY_DELETED',
+                'message' => 'The memory ' . self::MEMORY . ' was deleted before.',
+            ],
+        ];
+        yield 'a memory not found to delete' => [
+            $delete,
+            DeleteMemory::class,
+            new NotFound('memory', self::MEMORY),
+            ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no memory ' . self::MEMORY . '.'],
+        ];
+        yield 'a memory that is not deleted' => [
+            $restore,
+            RestoreMemory::class,
+            new NotDeleted(self::ref(self::MEMORY)),
+            [
+                'path' => null,
+                'code' => 'NOT_DELETED',
+                'message' => 'The memory ' . self::MEMORY . ' is not deleted: there is nothing to restore.',
+            ],
+        ];
+        yield 'a memory merged away' => [
+            $restore,
+            RestoreMemory::class,
+            new MergedAway(self::ref(self::MEMORY), self::ref(self::PLACE)),
+            [
+                'path' => null,
+                'code' => 'MERGED_AWAY',
+                'message' => 'The memory ' . self::MEMORY . ' was merged into ' . self::PLACE
+                    . ': unmerge it instead of restoring it.',
+            ],
+        ];
+        yield 'a value that cannot be, in a change' => [
+            $change,
+            ChangeMemory::class,
+            new InvalidValue('title', 'is empty'),
+            ['path' => ['input', 'title'], 'code' => 'INVALID_VALUE', 'message' => 'title is empty'],
+        ];
+    }
+
+    /**
+     * @param class-string $useCase
+     * @param array<string, mixed> $userError
+     */
+    #[DataProvider('w4Refusals')]
+    public function testARefusalOfW4sMutationsIsAUserError(
+        string $field,
+        string $useCase,
+        object $refusal,
+        array $userError,
+    ): void {
+        $answer = self::send(self::query(
+            "mutation { {$field} { memory { id } actionId userErrors { path code message } } }",
+        ), [$useCase => StandIn::giving($refusal)]);
+
+        self::assertSame(['data' => [strstr($field, '(', true) => [
             'memory' => null,
             'actionId' => null,
             'userErrors' => [$userError],

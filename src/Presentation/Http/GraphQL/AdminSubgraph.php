@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Presentation\Http\GraphQL;
 
 use App\Presentation\Http\GraphQL\Fields\BrainMemoryQuery;
+use App\Presentation\Http\GraphQL\Fields\ChangeBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\CreateBrainMemoryMutation;
+use App\Presentation\Http\GraphQL\Fields\DeleteBrainMemoryMutation;
+use App\Presentation\Http\GraphQL\Fields\RestoreBrainMemoryMutation;
 use Tkotosz\GraphQLFederation\Subgraph;
 
 use function Safe\file_get_contents;
@@ -23,6 +26,9 @@ final class AdminSubgraph
     public function __construct(
         private readonly BrainMemoryQuery $brainMemory,
         private readonly CreateBrainMemoryMutation $createBrainMemory,
+        private readonly ChangeBrainMemoryMutation $changeBrainMemory,
+        private readonly DeleteBrainMemoryMutation $deleteBrainMemory,
+        private readonly RestoreBrainMemoryMutation $restoreBrainMemory,
     ) {
     }
 
@@ -34,6 +40,12 @@ final class AdminSubgraph
                 'Query.brainMemory' => fn (mixed $root, array $args): ?array => ($this->brainMemory)($args),
                 'Mutation.createBrainMemory' => fn (mixed $root, array $args): array
                     => ($this->createBrainMemory)($args),
+                'Mutation.changeBrainMemory' => fn (mixed $root, array $args): array
+                    => ($this->changeBrainMemory)($args),
+                'Mutation.deleteBrainMemory' => fn (mixed $root, array $args): array
+                    => ($this->deleteBrainMemory)($args),
+                'Mutation.restoreBrainMemory' => fn (mixed $root, array $args): array
+                    => ($this->restoreBrainMemory)($args),
             ],
         );
     }

@@ -6,6 +6,7 @@ namespace App\Tests\EndToEnd;
 
 use App\Tests\TestContainer;
 use PHPUnit\Framework\TestCase;
+use Turnout\Kernel;
 use Turnout\Testing\Requests;
 use Turnout\Testing\Responses;
 
@@ -60,5 +61,69 @@ final class ApplicationTest extends TestCase
             'happenedShape' => ['type' => 'Point', 'coordinates' => [17.9, 46.9]],
             'madeBy' => 'OWNER',
         ]]], Responses::json($read));
+    }
+
+    public function testAMemoryChangedDeletedAndRestoredIsReadBackEachTime(): void
+    {
+        $kernel = TestContainer::kernel();
+        $made = self::graphql($kernel, 'mutation { createBrainMemory(input: {kind: TOPIC, title: "The bike",'
+            . ' origin: "owned it", why: "it matters"}) { memory { id } } }');
+        $id = self::at($made, 'createBrainMemory', 'memory', 'id');
+        self::assertIsString($id);
+        $read = 'query($id: ID!) { brainMemory(id: $id) { title why deletedAt } }';
+
+        $changed = self::graphql(
+            $kernel,
+            'mutation($input: ChangeBrainMemoryInput!) { changeBrainMemory(input: $input) { actionId } }',
+            ['input' => ['id' => $id, 'title' => 'The road bike', 'why' => null]],
+        );
+        self::assertIsString(self::at($changed, 'changeBrainMemory', 'actionId'));
+        self::assertSame(
+            ['title' => 'The road bike', 'why' => null, 'deletedAt' => null],
+            self::at(self::graphql($kernel, $read, ['id' => $id]), 'brainMemory'),
+        );
+
+        self::graphql(
+            $kernel,
+            'mutation($input: DeleteBrainMemoryInput!) { deleteBrainMemory(input: $input) { actionId } }',
+            ['input' => ['id' => $id]],
+        );
+        self::assertIsString(self::at(self::graphql($kernel, $read, ['id' => $id]), 'brainMemory', 'deletedAt'));
+
+        self::graphql(
+            $kernel,
+            'mutation($input: RestoreBrainMemoryInput!) { restoreBrainMemory(input: $input) { actionId } }',
+            ['input' => ['id' => $id]],
+        );
+        self::assertSame(
+            ['title' => 'The road bike', 'why' => null, 'deletedAt' => null],
+            self::at(self::graphql($kernel, $read, ['id' => $id]), 'brainMemory'),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $variables
+     * @return array<mixed>
+     */
+    private static function graphql(Kernel $kernel, string $query, array $variables = []): array
+    {
+        $json = Responses::json($kernel->handle(Requests::json(
+            '/graphql/admin',
+            ['query' => $query, 'variables' => $variables],
+        )));
+        self::assertIsArray($json);
+
+        return $json;
+    }
+
+    /** What is at this path under the answer's `data`. */
+    private static function at(mixed $answer, string ...$path): mixed
+    {
+        $value = is_array($answer) ? $answer['data'] ?? null : null;
+        foreach ($path as $key) {
+            $value = is_array($value) ? $value[$key] ?? null : null;
+        }
+
+        return $value;
     }
 }

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http\GraphQL;
 
+use App\Application\ChangeMemory\Error\FieldLocked;
+use App\Application\DeleteMemory\Error\AlreadyDeleted;
+use App\Application\RestoreMemory\Error\MergedAway;
+use App\Application\RestoreMemory\Error\NotDeleted;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
 use App\Domain\ChangeLog\ChangedMeanwhile;
@@ -28,8 +32,9 @@ final class UserErrors
     }
 
     /** @return list<array{path: list<string>|null, code: string, message: string}> */
-    public static function of(InvalidValue|NotFound|MemoryIsDeleted|ChangedMeanwhile $error): array
-    {
+    public static function of(
+        InvalidValue|NotFound|MemoryIsDeleted|FieldLocked|AlreadyDeleted|NotDeleted|MergedAway|ChangedMeanwhile $error,
+    ): array {
         return [match (true) {
             $error instanceof InvalidValue => [
                 'path' => ['input', self::inputField($error->field)],
@@ -46,6 +51,27 @@ final class UserErrors
                 'code' => 'MEMORY_DELETED',
                 'message' => "The memory {$error->memory->asString()} is deleted: nothing of it changes until it is"
                     . ' restored.',
+            ],
+            $error instanceof FieldLocked => [
+                'path' => null,
+                'code' => 'FIELD_LOCKED',
+                'message' => $error->sentence(),
+            ],
+            $error instanceof AlreadyDeleted => [
+                'path' => null,
+                'code' => 'ALREADY_DELETED',
+                'message' => "The memory {$error->memory->asString()} was deleted before.",
+            ],
+            $error instanceof NotDeleted => [
+                'path' => null,
+                'code' => 'NOT_DELETED',
+                'message' => "The memory {$error->memory->asString()} is not deleted: there is nothing to restore.",
+            ],
+            $error instanceof MergedAway => [
+                'path' => null,
+                'code' => 'MERGED_AWAY',
+                'message' => "The memory {$error->memory->asString()} was merged into {$error->into->asString()}:"
+                    . ' unmerge it instead of restoring it.',
             ],
             $error instanceof ChangedMeanwhile => [
                 'path' => null,
