@@ -6,12 +6,16 @@ namespace App\Tests\Application;
 
 use App\Application\CreateMemory\CreateMemory;
 use App\Application\CreateMemory\Data\NewMemory;
+use App\Application\LinkMemories\Data\LinkToMake;
+use App\Application\LinkMemories\LinkMemories;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
 use App\Application\Shared\Recorder;
 use App\Domain\ChangeLog\RowChange;
 use App\Domain\ChangeLog\Table;
 use App\Domain\Memory\Id;
+use App\Domain\Memory\ItemRef;
+use App\Domain\Memory\LinkType;
 use App\Domain\Memory\Maker;
 use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\MemoryStore;
@@ -31,7 +35,7 @@ use Webmozart\Assert\Assert;
  *
  * The notes, references, aliases, links and deletions a scenario starts with are recorded as rows
  * here, as the owner, until the use case that makes each is ported (AddNote, AddReference,
- * AddAlias, LinkMemories, DeleteMemory): the task porting one switches its `Given` to run it.
+ * AddAlias, DeleteMemory): the task porting one switches its `Given` to run it.
  */
 final class MemoriesContext implements Context
 {
@@ -163,14 +167,19 @@ final class MemoriesContext implements Context
     #[Given(':from has been linked :type to :to')]
     public function hasBeenLinked(string $from, string $type, string $to): void
     {
-        $memory = $this->named->memory($from);
-        $id = $this->store->nextId();
-        $this->setUp([RowChange::add(Table::Links, TestRows::link($id, $memory, $this->named->memory($to), [
-            'type' => $type,
-            'made_by' => 'owner',
-            'made_at' => Moment::write($this->clock->now()),
-        ]))]);
-        $this->named->name("{$from} {$type} {$to}", self::ref($memory, $id));
+        $this->done(fn (): mixed => $this->pipelines->run(LinkMemories::class, new LinkToMake(
+            new By(Maker::Owner),
+            $this->named->ref($from),
+            $this->named->ref($to),
+            $type,
+        )));
+        $link = $this->store->linkBetween(
+            $this->named->memory($from),
+            $this->named->memory($to),
+            LinkType::from($type),
+        );
+        Assert::notNull($link);
+        $this->named->name("{$from} {$type} {$to}", new ItemRef($link->mind, $link->id)->asString());
     }
 
     #[Then('there is a :kind called :title in the owner\'s mind, made by the owner')]

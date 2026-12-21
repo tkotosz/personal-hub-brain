@@ -10,12 +10,19 @@ use App\Application\GetMemory\Data\WhichMemory;
 use App\Application\GetMemory\GetMemory;
 use App\Application\GetMemory\ReadModel\LinkedMemory;
 use App\Application\GetMemory\ReadModel\MemoryView;
+use App\Application\LinkMemories\Data\LinkToMake;
+use App\Application\LinkMemories\Error\AlreadyLinked;
+use App\Application\LinkMemories\Error\LinkToItself;
+use App\Application\LinkMemories\LinkMemories;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
+use App\Application\UnlinkMemories\Data\LinkToRemove;
+use App\Application\UnlinkMemories\UnlinkMemories;
 use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\Memory\InvalidValue;
+use App\Domain\Memory\ItemRef;
 use App\Domain\Memory\Kind;
 use App\Domain\Memory\Link;
 use App\Domain\Memory\Maker;
@@ -48,6 +55,7 @@ final class AdminGraphQLEndpointTest extends TestCase
 {
     private const string MEMORY = 'owner/00000000-0000-7000-8000-000000000001';
     private const string PLACE = 'owner/00000000-0000-7000-8000-000000000002';
+    private const string LINK = 'owner/00000000-0000-7000-8000-000000000004';
 
     public function testTheInputIsTheCommandByTheOwner(): void
     {
@@ -169,6 +177,211 @@ final class AdminGraphQLEndpointTest extends TestCase
         ), [CreateMemory::class => StandIn::giving($refusal)]);
 
         self::assertSame(['data' => ['createBrainMemory' => [
+            'memory' => null,
+            'actionId' => null,
+            'userErrors' => [$userError],
+        ]]], Responses::json($answer));
+    }
+
+    // W3: linkBrainMemories, unlinkBrainMemories
+
+    public function testTheLinkInputIsTheCommandByTheOwner(): void
+    {
+        $link = StandIn::giving(new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')));
+
+        self::send(self::query(
+            'mutation($input: LinkBrainMemoriesInput!) { linkBrainMemories(input: $input) { actionId } }',
+            ['input' => [
+                'fromId' => self::MEMORY,
+                'toId' => self::PLACE,
+                'type' => 'PART_OF',
+                'status' => 'PROPOSED',
+                'context' => 'the phone',
+                'reason' => 'it is part of it',
+            ]],
+        ), [LinkMemories::class => $link]);
+
+        self::assertEquals(new LinkToMake(
+            new By(Maker::Owner, 'the phone', 'it is part of it'),
+            self::MEMORY,
+            self::PLACE,
+            'part_of',
+            'proposed',
+        ), $link->received());
+    }
+
+    public function testALinkIsConfirmedUnlessSaid(): void
+    {
+        $link = StandIn::giving(new Recorded(self::MEMORY, null));
+
+        self::send(self::query(
+            'mutation { linkBrainMemories(input: {fromId: "' . self::MEMORY . '", toId: "' . self::PLACE
+            . '", type: ABOUT}) { actionId } }',
+        ), [LinkMemories::class => $link]);
+
+        self::assertEquals(
+            new LinkToMake(new By(Maker::Owner), self::MEMORY, self::PLACE, 'about', 'confirmed'),
+            $link->received(),
+        );
+    }
+
+    public function testTheMemoryLinkedFromIsReadWithTheActionToUndoItBy(): void
+    {
+        $get = StandIn::giving(self::view());
+
+        $answer = self::send(self::query(
+            'mutation { linkBrainMemories(input: {fromId: "' . self::MEMORY . '", toId: "' . self::PLACE
+            . '", type: ABOUT}) { memory { id } actionId userErrors { code } } }',
+        ), [
+            LinkMemories::class => StandIn::giving(
+                new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')),
+            ),
+            GetMemory::class => $get,
+        ]);
+
+        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertSame(['data' => ['linkBrainMemories' => [
+            'memory' => ['id' => self::MEMORY],
+            'actionId' => '00000000-0000-7000-8000-000000000009',
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+    }
+
+    /** @return iterable<string, array{object, array<string, mixed>}> */
+    public static function linkRefusals(): iterable
+    {
+        yield 'a memory that is not there' => [
+            new NotFound('memory', self::PLACE),
+            ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no memory ' . self::PLACE . '.'],
+        ];
+        yield 'a deleted memory' => [
+            new MemoryIsDeleted(self::ref(self::PLACE)),
+            [
+                'path' => null,
+                'code' => 'MEMORY_DELETED',
+                'message' => 'The memory ' . self::PLACE . ' is deleted: nothing of it changes until it is restored.',
+            ],
+        ];
+        yield 'a memory linked to itself' => [
+            new LinkToItself(self::ref(self::MEMORY)),
+            [
+                'path' => null,
+                'code' => 'LINK_TO_ITSELF',
+                'message' => 'The memory ' . self::MEMORY . " can't be linked to itself.",
+            ],
+        ];
+        yield 'a link that is already there' => [
+            new AlreadyLinked(new ItemRef(Mind::Owner, TestRows::id('00000000-0000-7000-8000-000000000004'))),
+            [
+                'path' => null,
+                'code' => 'ALREADY_LINKED',
+                'message' => 'The two memories already have this link: owner/00000000-0000-7000-8000-000000000004.',
+            ],
+        ];
+        yield 'a type a merge makes' => [
+            new InvalidValue('type', '"merged_into" is made by merging two memories, not by hand'),
+            [
+                'path' => ['input', 'type'],
+                'code' => 'INVALID_VALUE',
+                'message' => 'type "merged_into" is made by merging two memories, not by hand',
+            ],
+        ];
+        yield 'a row changed meanwhile' => [
+            new ChangedMeanwhile([]),
+            [
+                'path' => null,
+                'code' => 'CHANGED_MEANWHILE',
+                'message' => 'Something it changes was changed meanwhile: read it again and try again.',
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $userError */
+    #[DataProvider('linkRefusals')]
+    public function testALinkRefusalIsAUserError(object $refusal, array $userError): void
+    {
+        $answer = self::send(self::query(
+            'mutation { linkBrainMemories(input: {fromId: "' . self::MEMORY . '", toId: "' . self::PLACE
+            . '", type: ABOUT}) { memory { id } actionId userErrors { path code message } } }',
+        ), [LinkMemories::class => StandIn::giving($refusal)]);
+
+        self::assertSame(['data' => ['linkBrainMemories' => [
+            'memory' => null,
+            'actionId' => null,
+            'userErrors' => [$userError],
+        ]]], Responses::json($answer));
+    }
+
+    public function testAStoreThatIsDownWhenLinkingIsAGraphQLError(): void
+    {
+        $answer = self::send(self::query(
+            'mutation { linkBrainMemories(input: {fromId: "' . self::MEMORY . '", toId: "' . self::PLACE
+            . '", type: ABOUT}) { actionId } }',
+        ), [LinkMemories::class => StandIn::giving(new BrokenPipe(new RuntimeException('down'), 'RecordLink'))]);
+
+        $json = Responses::json($answer);
+        self::assertIsArray($json);
+        self::assertArrayHasKey('errors', $json);
+    }
+
+    public function testTheUnlinkInputIsTheCommandByTheOwner(): void
+    {
+        $unlink = StandIn::giving(new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')));
+        $get = StandIn::giving(self::view());
+
+        $answer = self::send(self::query(
+            'mutation($input: UnlinkBrainMemoriesInput!) { unlinkBrainMemories(input: $input) '
+            . '{ memory { id } actionId userErrors { code } } }',
+            ['input' => ['linkId' => self::LINK, 'context' => 'the phone', 'reason' => 'it was wrong']],
+        ), [UnlinkMemories::class => $unlink, GetMemory::class => $get]);
+
+        self::assertEquals(
+            new LinkToRemove(new By(Maker::Owner, 'the phone', 'it was wrong'), self::LINK),
+            $unlink->received(),
+        );
+        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertSame(['data' => ['unlinkBrainMemories' => [
+            'memory' => ['id' => self::MEMORY],
+            'actionId' => '00000000-0000-7000-8000-000000000009',
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+    }
+
+    /** @return iterable<string, array{object, array<string, mixed>}> */
+    public static function unlinkRefusals(): iterable
+    {
+        yield 'a link that is not there' => [
+            new NotFound('link', self::LINK),
+            ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no link ' . self::LINK . '.'],
+        ];
+        yield 'an id that is no link' => [
+            new InvalidValue('link', 'is not a memory: mind/id, as owner/<id>'),
+            [
+                'path' => ['input', 'link'],
+                'code' => 'INVALID_VALUE',
+                'message' => 'link is not a memory: mind/id, as owner/<id>',
+            ],
+        ];
+        yield 'a row changed meanwhile' => [
+            new ChangedMeanwhile([]),
+            [
+                'path' => null,
+                'code' => 'CHANGED_MEANWHILE',
+                'message' => 'Something it changes was changed meanwhile: read it again and try again.',
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $userError */
+    #[DataProvider('unlinkRefusals')]
+    public function testAnUnlinkRefusalIsAUserError(object $refusal, array $userError): void
+    {
+        $answer = self::send(self::query(
+            'mutation { unlinkBrainMemories(input: {linkId: "' . self::LINK . '"}) '
+            . '{ memory { id } actionId userErrors { path code message } } }',
+        ), [UnlinkMemories::class => StandIn::giving($refusal)]);
+
+        self::assertSame(['data' => ['unlinkBrainMemories' => [
             'memory' => null,
             'actionId' => null,
             'userErrors' => [$userError],
