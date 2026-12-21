@@ -1,4 +1,5 @@
-# The service's tasks. Needs personal-hub running beside it (../personal-hub, or PLATFORM_DIR).
+# The service's tasks. `up` needs personal-hub running beside it (../personal-hub, or PLATFORM_DIR);
+# `test` and `lint` do not.
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 PLATFORM_DIR ?= ../personal-hub
@@ -20,12 +21,17 @@ down: ## Stop the service (its data stays in the platform's database)
 logs:
 	$(COMPOSE) logs -f
 
-test: ## Behat and PHPUnit in a container (the tests that need the database use the service's own)
-	$(COMPOSE) build -q brain-dev
-	$(RUN) -e TEST_DATABASE_URL='$(shell grep ^DATABASE_URL= .env.docker | cut -d= -f2-)' brain-dev sh -c 'composer install -q --no-progress && vendor/bin/behat --strict && vendor/bin/phpunit'
+# The tests and lint run on their own (compose.test.yaml), so worktrees can test side by side.
+TEST_PROJECT ?= brain-test-$(notdir $(CURDIR))
+TEST := docker compose -f compose.test.yaml -p $(TEST_PROJECT)
+
+test: ## Behat and PHPUnit in a container, on a throwaway PostgreSQL of their own
+	$(TEST) build -q
+	$(TEST) run --rm --no-TTY brain-test sh -c 'composer install -q --no-progress && vendor/bin/behat --strict && vendor/bin/phpunit'; \
+	  status=$$?; $(TEST) down -v --remove-orphans >/dev/null 2>&1; exit $$status
 
 lint: ## PHPStan and PHPCS
-	$(COMPOSE) build -q brain-dev
-	$(RUN) brain-dev sh -c 'composer install -q --no-progress && vendor/bin/phpstan analyse --no-progress --memory-limit=512M && vendor/bin/phpcs'
+	$(TEST) build -q brain-test
+	$(TEST) run --rm --no-TTY --no-deps brain-test sh -c 'composer install -q --no-progress && vendor/bin/phpstan analyse --no-progress --memory-limit=512M && vendor/bin/phpcs'
 
 check: test lint
