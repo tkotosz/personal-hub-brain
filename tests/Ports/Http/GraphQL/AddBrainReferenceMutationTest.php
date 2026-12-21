@@ -102,7 +102,7 @@ final class AddBrainReferenceMutationTest extends TestCase
         yield 'an address another memory has' => [
             new ReferenceTaken('hub://activities/123', GraphQLPort::ref(self::MEMORY)),
             [
-                'path' => ['input', 'address'],
+                'path' => null,
                 'code' => 'REFERENCE_TAKEN',
                 'message' => 'The address hub://activities/123 is already a reference of the memory '
                     . self::MEMORY . ': an address belongs to one memory at most.',

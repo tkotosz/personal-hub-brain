@@ -64,8 +64,9 @@ final class UserErrors
                 'code' => 'ALIAS_TAKEN',
                 'message' => "The memory is already called \"{$error->alias}\" ({$error->existing->asString()}).",
             ],
+            // no path: attachBrainFile gives the address as fileId, addBrainReference as address
             $error instanceof ReferenceTaken => [
-                'path' => ['input', 'address'],
+                'path' => null,
                 'code' => 'REFERENCE_TAKEN',
                 'message' => "The address {$error->address} is already a reference of the memory"
                     . " {$error->memory->asString()}: an address belongs to one memory at most.",

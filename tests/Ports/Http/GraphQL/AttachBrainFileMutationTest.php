@@ -128,7 +128,7 @@ final class AttachBrainFileMutationTest extends TestCase
         yield 'a file another memory has' => [
             new ReferenceTaken('hub://files/0194a000-0000-7000-8000-000000000031', GraphQLPort::ref(self::MEMORY)),
             [
-                'path' => ['input', 'address'],
+                'path' => null,
                 'code' => 'REFERENCE_TAKEN',
                 'message' => 'The address hub://files/0194a000-0000-7000-8000-000000000031 is already a reference of'
                     . ' the memory ' . self::MEMORY . ': an address belongs to one memory at most.',
