@@ -24,6 +24,17 @@ who made it and why. It meets the platform's service contract (personal-hub
 - **Failed runs** kept to replay: see below.
 - **Migrations** (`migrations/*.sql`, `Turnout\Database\Migrations`) in the `-migrate`
   container, which also declares the service's queue.
+- **The embedder** (`embedder:serve`, the `embedder` container of the same image): the model
+  multilingual-e5-base loaded once (its files are in the image, `var/model`, pinned and checked
+  by `docker/embedder/`), run by ONNX Runtime and Hugging Face's tokenizers library through PHP's
+  FFI. `POST /embed` with `{"role": "question"|"passage", "texts": [...]}` gives
+  `{"model": "<version>", "vectors": [[...]]}` (768 numbers each, unit length); `GET /health`.
+  It listens on the brain's network only (`EMBEDDER_URL=http://embedder:8090` for the app and the
+  worker, `HttpEmbedder`): nothing public, nothing published. It embeds one text at a time, a
+  question before the waiting passages, and stops between two texts on SIGTERM. The tests that
+  need the real model are skipped without `var/model`
+  (`docker/embedder/fetch-model var/model`, with the libraries of the image); `make test`
+  downloads nothing.
 
 The brain reads and searches memories, creates, changes, deletes and restores them, keeps their
 notes, aliases, references and links, attaches files of the hub's files service, merges memories

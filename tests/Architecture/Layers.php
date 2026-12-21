@@ -8,6 +8,7 @@ use BackedEnum;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
+use FFI;
 use InvalidArgumentException;
 use JsonException;
 use LogicException;
@@ -108,6 +109,13 @@ final class Layers
                 Selector::classname(Throwable::class),
                 Selector::classname(DateTimeImmutable::class),
                 Selector::classname(DateTimeZone::class),
+                // the embedder: the model's tokenizer (a C library) through FFI, ONNX Runtime
+                // through ankane/onnxruntime, the embedder service asked over HTTP
+                Selector::classname(FFI::class),
+                Selector::classname(FFI\CData::class),
+                Selector::classname(FFI\Exception::class),
+                Selector::inNamespace('OnnxRuntime'),
+                Selector::inNamespace('Symfony\Contracts\HttpClient'),
             )
             ->because('an adapter implements a domain interface or a read model; the container picks it');
     }

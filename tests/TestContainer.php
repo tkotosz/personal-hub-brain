@@ -9,6 +9,8 @@ use App\Application\RecentActions\ReadModel\ActionHistory;
 use App\Application\SearchMemories\ReadModel\MemorySearch;
 use App\Domain\Intake\Candidates;
 use App\Domain\Intake\FilterRules;
+use App\Domain\Meaning\Embedder;
+use App\Domain\Meaning\TextModel;
 use App\Domain\Memory\MemoryStore;
 use App\Infrastructure\Memory\InMemoryActionHistory;
 use App\Infrastructure\Memory\InMemoryCandidates;
@@ -17,6 +19,8 @@ use App\Infrastructure\Memory\InMemoryMemorySearch;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
 use App\Infrastructure\Memory\InMemoryMemoryViews;
 use App\Tests\Support\SettableClock;
+use App\Tests\Support\TestEmbedder;
+use App\Tests\Support\TestTextModel;
 use PDO;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -51,6 +55,7 @@ final class TestContainer
         $candidates = new InMemoryCandidates();
         $rules = new InMemoryFilterRules($memories);
         $clock = new SettableClock();
+        $embedder = new TestEmbedder();
 
         return Kernel::boot(dirname(__DIR__), [
             InMemoryMemoryStore::class => $memories,
@@ -66,6 +71,11 @@ final class TestContainer
             SettableClock::class => $clock,
             ClockInterface::class => $clock,
             PDO::class => self::database(),
+            // the embedder the app and the worker ask: a stand-in (a scenario says which words mean the same)
+            TestEmbedder::class => $embedder,
+            Embedder::class => $embedder,
+            // the model inside the embedder: a stand-in (the real one is in the image only)
+            TextModel::class => new TestTextModel(),
             // what the service logs, kept out of the tests' output
             LoggerInterface::class => new NullLogger(),
             // no runs kept: a test's failures are its own output

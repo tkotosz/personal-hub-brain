@@ -15,6 +15,7 @@ use App\Tests\Application\ChangeNoteContext;
 use App\Tests\Application\CreateMemoryContext;
 use App\Tests\Application\DeleteMemoryContext;
 use App\Tests\Application\DryRunProposalContext;
+use App\Tests\Application\EmbedTextContext;
 use App\Tests\Application\FilterRulesContext;
 use App\Tests\Application\GetMemoryContext;
 use App\Tests\Application\ImportFilterRulesContext;
@@ -102,6 +103,7 @@ return new Config()->withProfile(
             AnswerProposalContext::class,
             DryRunProposalContext::class,
             ProposeFromFileContext::class,
+            EmbedTextContext::class,
         ),
     ),
 );

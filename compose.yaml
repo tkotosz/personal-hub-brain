@@ -24,6 +24,9 @@ x-environment: &environment
   OTEL_EXPORTER_OTLP_PROTOCOL: http/json
   OTEL_EXPORTER_OTLP_ENDPOINT: http://telemetry-collector:4318
   OTEL_PROPAGATORS: tracecontext
+  # The embedder (the `embedder` service below), on the brain's own network: the app and the worker
+  # ask it for the meaning of texts.
+  EMBEDDER_URL: http://embedder:8090
 
 services:
   # Runs the migrations and declares its queue, then exits; the service starts after it.
@@ -77,6 +80,33 @@ services:
     healthcheck: { disable: true }
     depends_on:
       brain-migrate: { condition: service_completed_successfully }
+    tmpfs: [/tmp]
+    volumes: [*traces]
+    logging: *logging
+
+  # The embedder: multilingual-e5-base loaded once (its files are in the image), texts in, vectors
+  # out, for the brain alone. No labels that publish it, no proxy, no published port: only the
+  # containers on the platform's network reach `embedder:8090`, and the gateways know nothing of
+  # it. Two cores (as measured); a deploy's SIGTERM stops it between two texts.
+  embedder:
+    restart: unless-stopped
+    image: ${IMAGE_NAME_PREFIX:-personal-hub/}brain:${IMAGE_TAG:-latest}
+    command: vendor/bin/turnout embedder:serve
+    environment:
+      <<: *environment
+      EMBEDDER_THREADS: "2"
+      # A long-running service exports each span as it ends (batches would wait for the next one).
+      OTEL_PHP_TRACES_PROCESSOR: simple
+    labels:
+      personal-hub.description: The brain's model, loaded once, turning texts into vectors of meaning
+    cpus: 2
+    mem_limit: 1536m
+    # the image's check asks the app's port; the embedder answers its own
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:8090/health
+      interval: 5s
+      retries: 20
+    stop_grace_period: 30s
     tmpfs: [/tmp]
     volumes: [*traces]
     logging: *logging

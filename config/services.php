@@ -13,7 +13,11 @@ use App\Application\RecentActions\ReadModel\ActionHistory;
 use App\Application\SearchMemories\ReadModel\MemorySearch;
 use App\Domain\Intake\Candidates;
 use App\Domain\Intake\FilterRules;
+use App\Domain\Meaning\Embedder;
+use App\Domain\Meaning\TextModel;
 use App\Domain\Memory\MemoryStore;
+use App\Infrastructure\Embedder\E5Model;
+use App\Infrastructure\Embedder\HttpEmbedder;
 use App\Infrastructure\Events\CorrelationIdExtension;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresActionHistory;
@@ -35,6 +39,8 @@ use PersonalHub\Sdk\Correlation\CorrelationId;
 use PersonalHub\Sdk\Logging\LogContext;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Tkotosz\CloudEventsOutbox\Amqp\AmqpUrl;
 use Tkotosz\CloudEventsOutbox\EventRecorder;
 use Tkotosz\CloudEventsOutbox\Pdo\Deduplication;
@@ -89,6 +95,25 @@ return [
         $c->get(ByFilterRules::class),
         $c->get(BuiltInRules::class),
     ]),
+
+    // the embedder (texts in, their meaning out): the app and the worker ask the `embedder` service
+    // over the brain's network (EMBEDDER_URL); a question may take 2 seconds (a search goes on by
+    // words without it), a batch of passages 5 minutes. The model itself runs only inside that
+    // service (`embedder:serve`): its files are in the image (var/model), the libraries it calls
+    // are the image's own; EMBEDDER_THREADS sets its inference threads (2, as its container's cpus).
+    HttpClientInterface::class => static fn (): HttpClientInterface => HttpClient::create(),
+    Embedder::class => static fn (Container $c): Embedder => new HttpEmbedder(
+        $c->get(HttpClientInterface::class),
+        $required($c, 'EMBEDDER_URL'),
+        2.0,
+        300.0,
+    ),
+    TextModel::class => static fn (Container $c): TextModel => new E5Model(
+        dirname(__DIR__) . '/var/model',
+        '/usr/lib/libonnxruntime.so.1',
+        '/usr/local/lib/libtokenizers.so',
+        max(1, (int) ($c->get(Environment::class)->variable('EMBEDDER_THREADS') ?? 2)),
+    ),
 
     // events: recorded in the outbox table in the change's transaction, with the trace and the
     // request's correlation id; handled once per event (Deduplication)
