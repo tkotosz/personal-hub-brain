@@ -29,6 +29,7 @@ use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\MemoryStore;
 use App\Domain\Memory\Moment;
 use App\Domain\Memory\Row;
+use LogicException;
 use Psr\Clock\ClockInterface;
 use RuntimeException;
 
@@ -190,6 +191,8 @@ final readonly class PlanMerge
             Table::Aliases => $this->moveAlias($row, $keep, $plan),
             Table::Links => $this->moveLink($row, $keep, $gone, $plan),
             Table::Memories => $this->repoint($row, $keep, $gone, $plan),
+            // no filter rule points at a memory
+            Table::FilterRules => throw new LogicException('A filter rule points at a memory'),
         };
     }
 

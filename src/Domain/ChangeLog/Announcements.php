@@ -97,6 +97,16 @@ final class Announcements
         );
     }
 
+    /** A hub service's proposal has arrived: `brain.proposal.received`, about the proposal, naming its candidate. */
+    public static function proposalReceived(string $proposalId, Id $candidate): Announcement
+    {
+        return new Announcement(
+            'brain.proposal.received',
+            $proposalId,
+            ['proposalId' => $proposalId, 'candidateId' => $candidate->asString()],
+        );
+    }
+
     public static function reindexCompleted(string $reindexId, int $count): Announcement
     {
         return new Announcement(
@@ -214,6 +224,8 @@ final class Announcements
                 self::ref($row['mind'] ?? null, $row['from_id'] ?? null),
                 self::ref($row['to_mind'] ?? null, $row['to_id'] ?? null),
             ],
+            // the owner's filter rules are no memory's: they announce nothing
+            Table::FilterRules => [],
         };
     }
 

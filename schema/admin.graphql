@@ -519,6 +519,177 @@ type BrainMergePayload {
   userErrors: [UserError!]!
 }
 
+"What a proposal says happened to its record."
+enum BrainProposalChange {
+  "The record as it is now: new, or changed since it was last proposed."
+  OBSERVED
+  "The record was deleted at its service: identity alone."
+  DELETED
+}
+
+"Where a proposal stands."
+enum BrainProposalStatus {
+  "Waiting for the intake."
+  WAITING
+  "Decided and carried out."
+  DECIDED
+  "In the review pile, waiting for an answer."
+  HELD
+  "Its decision could not be carried out: see error."
+  FAILED
+}
+
+"What the intake does with a proposal."
+enum BrainProposalOutcome {
+  "A memory already holds the record's reference: it follows the record."
+  UPDATE
+  "The record was deleted: its reference on the memory is marked gone."
+  MARK_GONE
+  "A new memory, holding the record's reference."
+  KEEP
+  "Not stored: the record still lives at its service."
+  FORGET
+  "Waiting for the owner or Claude to pick one of its choices."
+  HOLD
+}
+
+input BrainProposalSourceInput {
+  "The hub service that has the record: lowercase letters, digits and -."
+  service: String!
+  "The record's id at that service; not empty, at most 200 characters."
+  recordId: String!
+}
+
+input ProposeBrainMemoryInput {
+  "Stable across retries (derived from the event and the record); at most 200 characters."
+  proposalId: String!
+  source: BrainProposalSourceInput!
+  change: BrainProposalChange!
+  kind: BrainKind!
+  "Left out or empty for an observed record: (no title). At most 500 characters."
+  title: String
+  "ISO 8601, as createBrainMemory takes it."
+  happenedFrom: String
+  happenedTo: String
+  "GeoJSON geometry."
+  happenedShape: JSON
+  "The kind's properties (an activity's sport, distance_m, …; a mail's from, to, labels)."
+  properties: JSON
+  "What the reference keeps of the record (a mail's subject and sender)."
+  smallCopy: JSON
+  aliases: [String!]
+  "The record's own words (a note's text), kept word for word on a kept memory."
+  evidence: String
+}
+
+"One choice of a held proposal."
+type BrainProposalChoice {
+  "The index to answer with."
+  index: Int!
+  outcome: BrainProposalOutcome!
+  "The memory it would update or mark, when it names one: owner/<uuid>."
+  memoryId: ID
+  reasons: [String!]!
+}
+
+"A proposal as the intake has it: its receipt."
+type BrainProposal {
+  proposalId: String!
+  "The record's reference: hub://<service>/<recordId>."
+  address: String!
+  service: String!
+  recordId: String!
+  change: BrainProposalChange!
+  kind: BrainKind!
+  title: String!
+  "The sender's address, for a mail; null otherwise."
+  sender: String
+  status: BrainProposalStatus!
+  "Null while waiting."
+  outcome: BrainProposalOutcome
+  reasons: [String!]!
+  "The memory it was kept as, updated or marked on: owner/<uuid>."
+  memoryId: ID
+  "For a held one: what can be answered."
+  choices: [BrainProposalChoice!]!
+  arrivedAt: DateTime!
+  decidedAt: DateTime
+  error: String
+}
+
+type BrainProposalPayload {
+  "Null when refused."
+  proposal: BrainProposal
+  userErrors: [UserError!]!
+}
+
+"What an answer to a held mail remembers as a filter rule."
+enum BrainRememberBy {
+  "The sender's whole address."
+  SENDER
+  "The sender's domain, its full host (mail.example.com)."
+  DOMAIN
+}
+
+type BrainProposalConnection {
+  nodes: [BrainProposal!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"What the intake would decide now, nothing written."
+type BrainDryRun {
+  outcome: BrainProposalOutcome!
+  reasons: [String!]!
+  memoryId: ID
+  choices: [BrainProposalChoice!]!
+}
+
+type BrainDryRunPayload {
+  "Null when the input was refused."
+  dryRun: BrainDryRun
+  userErrors: [UserError!]!
+}
+
+"""
+A filter rule: what a service's proposals of a kind become when no memory holds their record yet.
+For mail, a sender pattern (an address, or @host for a domain) and an optional subject part
+narrow it.
+"""
+type BrainFilterRule {
+  id: ID!
+  service: String!
+  kind: BrainKind!
+  "An address (a@example.com) or a host (@example.com); null: every sender."
+  sender: String
+  "A part of the subject, any case; null: every subject."
+  subject: String
+  keep: Boolean!
+  reason: String!
+  madeBy: BrainMaker!
+  madeAt: DateTime!
+}
+
+input AnswerBrainProposalInput {
+  proposalId: String!
+  "One of the held proposal's choices."
+  choice: Int!
+  "For a mail: also remember the answer as a filter rule, by sender or by domain."
+  remember: BrainRememberBy
+  "With remember: only mails whose subject holds this part."
+  subject: String
+}
+
+type BrainAnswerPayload {
+  proposal: BrainProposal
+  "The filter rule remembered, if any."
+  rule: BrainFilterRule
+  "Other held proposals the remembered rule decided."
+  settled: Int!
+  userErrors: [UserError!]!
+}
+
+
 type Query {
   """
   Memories found by words (any language, accents optional, inside longer words too): every word in
@@ -542,6 +713,14 @@ type Query {
   `after` is the previous page's `endCursor`.
   """
   brainActions(first: Int, after: String): BrainActionConnection!
+  "A proposal's receipt."
+  brainProposal(proposalId: String!): BrainProposal
+  "Every filter rule, newest first."
+  brainFilterRules(service: String): [BrainFilterRule!]!
+  "The review pile: held proposals, oldest first; of one service when given. first: 1–100, default 20."
+  brainReviewPile(service: String, first: Int, after: String): BrainProposalConnection!
+  "What the intake would decide for this proposal now; nothing is written."
+  brainDryRunProposal(input: ProposeBrainMemoryInput!): BrainDryRunPayload!
 }
 
 type Mutation {
@@ -612,4 +791,39 @@ type Mutation {
   memory kept after the merge stays. An action of its own. The payload's memory is the one brought back.
   """
   unmergeBrainMemories(input: UnmergeBrainMemoriesInput!): BrainMemoryPayload!
+  """
+  Proposes a record of a hub service as a memory. The same proposalId with the same contents
+  gives the first receipt again; with other contents it is refused. The intake decides it soon
+  after; read the receipt with brainProposal.
+  """
+  proposeBrainMemory(input: ProposeBrainMemoryInput!): BrainProposalPayload!
+  "Adds a filter rule; the held proposals it now decides are settled."
+  addBrainFilterRule(input: AddBrainFilterRuleInput!): BrainFilterRulePayload!
+  "Removes a filter rule (undoable); nothing already decided changes."
+  removeBrainFilterRule(input: RemoveBrainFilterRuleInput!): BrainFilterRulePayload!
+  "Answers a held proposal with one of its choices; for a mail, may remember it as a filter rule."
+  answerBrainProposal(input: AnswerBrainProposalInput!): BrainAnswerPayload!
+}
+
+type BrainFilterRulePayload {
+  rule: BrainFilterRule
+  "The change recorded, to undo it by."
+  actionId: ID
+  "Held proposals the change decided."
+  settled: Int!
+  userErrors: [UserError!]!
+}
+
+input AddBrainFilterRuleInput {
+  service: String!
+  kind: BrainKind!
+  sender: String
+  subject: String
+  keep: Boolean!
+  "Why: shown with every decision it makes. Not empty, at most 200 characters."
+  reason: String!
+}
+
+input RemoveBrainFilterRuleInput {
+  id: ID!
 }

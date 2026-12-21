@@ -247,9 +247,6 @@ final readonly class PostgresMemoryStore implements MemoryStore
     }
 
     /**
-     * The work in a transaction: its own, or the one already open (the event handler's, which the
-     * deduplication opened), which then commits or rolls back with everything else it holds.
-     *
      * @template T
      * @param callable(): T $work
      * @return T
@@ -257,23 +254,7 @@ final readonly class PostgresMemoryStore implements MemoryStore
      */
     private function transaction(callable $work): mixed
     {
-        $own = !$this->pdo->inTransaction();
-        if ($own) {
-            $this->pdo->beginTransaction();
-        }
-        try {
-            $result = $work();
-            if ($own) {
-                $this->pdo->commit();
-            }
-
-            return $result;
-        } catch (Throwable $e) {
-            if ($own) {
-                $this->pdo->rollBack();
-            }
-            throw $e;
-        }
+        return Transaction::run($this->pdo, $work);
     }
 
     public function recorded(Id $action): ?RecordedAction
@@ -500,6 +481,11 @@ final readonly class PostgresMemoryStore implements MemoryStore
         }
         if ($type === 'json') {
             return self::json(is_array($value) ? $value : []);
+        }
+        if ($type === 'boolean') {
+            return is_bool($value)
+                ? ($value ? 'true' : 'false')
+                : throw new RuntimeException('A boolean value that is not true or false');
         }
 
         return is_string($value) ? $value : throw new RuntimeException("A {$type} value that is not text");

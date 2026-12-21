@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Presentation\Events;
 
+use App\Application\Intake\IntakeRun;
+use App\Application\ProcessProposal\Data\ProposalToProcess;
+use App\Application\ProcessProposal\ProcessProposal;
 use App\Application\ResendSearchDocuments\Data\ReindexRequested;
 use App\Application\ResendSearchDocuments\Data\Resent;
 use App\Application\ResendSearchDocuments\ResendSearchDocuments;
@@ -87,11 +90,37 @@ final readonly class HandleEvent
         return $result;
     }
 
+    /**
+     * The brain's own `brain.proposal.received` (`{ proposalId, candidateId }`): the intake decides
+     * the proposal's candidate. One without a proposalId is logged and left alone.
+     */
+    private function proposalReceived(CloudEventInterface $event): mixed
+    {
+        $data = $event->getData();
+        if (!is_array($data) || !is_string($data['proposalId'] ?? null)) {
+            $this->logger->warning('A received proposal without a proposalId: left alone', [
+                'eventId' => $event->getId(),
+            ]);
+
+            return null;
+        }
+        $run = $this->pipelines->run(ProcessProposal::class, new ProposalToProcess($data['proposalId']));
+        if ($run instanceof IntakeRun && $run->failed() > 0) {
+            $this->logger->warning('The intake could not carry out a proposal', [
+                'proposalId' => $data['proposalId'],
+                'error' => $run->firstError,
+            ]);
+        }
+
+        return $run;
+    }
+
     /** @throws RuntimeException when the use case's store is down */
     private function work(CloudEventInterface $event): void
     {
         $result = match ($event->getType()) {
             'search.reindex.requested' => $this->reindex($event),
+            'brain.proposal.received' => $this->proposalReceived($event),
             default => $this->unbound($event), // bound by mistake: nothing to do
         };
         if ($result instanceof BrokenPipe) {

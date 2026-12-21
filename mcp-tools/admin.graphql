@@ -310,3 +310,133 @@ mutation BrainUnmergeMemories($actionId: ID!, $context: String, $reason: String)
     userErrors { path code message }
   }
 }
+
+mutation BrainProposeMemory(
+  $proposalId: String!,
+  $service: String!,
+  $recordId: String!,
+  $change: BrainProposalChange!,
+  $kind: BrainKind!,
+  $title: String,
+  $happenedFrom: String,
+  $happenedTo: String,
+  $happenedShape: JSON,
+  $properties: JSON,
+  $smallCopy: JSON,
+  $aliases: [String!],
+  $evidence: String
+)
+@mcpTool(name: "brain_propose_memory", description: "For automations proposing a record of a hub service as a memory (not for making a memory yourself: use brain_create_memory). proposalId is stable across retries (derived from the event and the record, at most 200 characters): the same id with the same contents gives the first receipt again, with other contents it is refused. service is the hub service that has the record (lowercase letters, digits, -) and recordId its id there; the record's reference is hub://<service>/<recordId>. change is OBSERVED (the record as it is now: new or changed) or DELETED (identity alone: kind and source). kind: an activity is proposed only by the activities service, a mail only by the mail service. title may be left out (it becomes (no title)). Times are ISO 8601, happenedShape GeoJSON, properties the kind's own (an activity needs sport), smallCopy what the reference keeps of the record, evidence the record's own words, kept word for word. The intake decides it soon after: read the receipt with brain_proposal. Answers the receipt (status WAITING while it waits); userErrors explain a refusal.") {
+  proposeBrainMemory(input: {
+    proposalId: $proposalId, source: { service: $service, recordId: $recordId }, change: $change,
+    kind: $kind, title: $title, happenedFrom: $happenedFrom, happenedTo: $happenedTo,
+    happenedShape: $happenedShape, properties: $properties, smallCopy: $smallCopy, aliases: $aliases,
+    evidence: $evidence
+  }) {
+    proposal {
+      proposalId address service recordId change kind title sender status outcome reasons memoryId
+      choices { index outcome memoryId reasons }
+      arrivedAt decidedAt error
+    }
+    userErrors { path code message }
+  }
+}
+
+query BrainProposal($proposalId: String!)
+@mcpTool(name: "brain_proposal", description: "Reads the receipt of a proposal by its proposalId: where it stands (WAITING for the intake, DECIDED, HELD in the review pile, FAILED), what was decided (outcome and reasons), the memory it was kept as, updated or marked (memoryId), and for a held one the choices that can be answered. null when nothing was proposed under that id.") {
+  brainProposal(proposalId: $proposalId) {
+    proposalId address service recordId change kind title sender status outcome reasons memoryId
+    choices { index outcome memoryId reasons }
+    arrivedAt decidedAt error
+  }
+}
+
+query BrainReviewPile($service: String, $first: Int, $after: String)
+@mcpTool(name: "brain_review_pile", description: "The review pile: proposals the intake could not decide and holds for an answer, oldest first. service narrows it to one hub service (for example mail); first is 1 to 100 (20 when left out); after is the previous page's pageInfo.endCursor. Each proposal has its choices (index, outcome, memoryId, reasons): answer one with brain_answer_proposal. totalCount is how many are held in all.") {
+  brainReviewPile(service: $service, first: $first, after: $after) {
+    nodes {
+      proposalId address service recordId change kind title sender status outcome reasons memoryId
+      choices { index outcome memoryId reasons }
+      arrivedAt decidedAt error
+    }
+    pageInfo { hasNextPage endCursor }
+    totalCount
+  }
+}
+
+mutation BrainAnswerProposal($proposalId: String!, $choice: Int!, $remember: BrainRememberBy, $subject: String)
+@mcpTool(name: "brain_answer_proposal", description: "Answers a held proposal (from brain_review_pile or brain_proposal) with one of its choices: choice is the index of a choice. The choice is carried out at once, as an action of yours that can be undone with brain_undo_action. For a held mail answered KEEP or FORGET, remember (SENDER: the sender's address, DOMAIN: the sender's domain) also remembers the answer as a filter rule for future mail, and the other held mail it covers is settled; subject narrows the rule to mails whose subject holds that text (at most 200 characters; needs remember). Answers the proposal as it ended, the rule remembered (if any) and how many other proposals it settled; userErrors explain a refusal (NOT_HELD, NO_SUCH_CHOICE, CANT_REMEMBER).") {
+  answerBrainProposal(input: { proposalId: $proposalId, choice: $choice, remember: $remember, subject: $subject }) {
+    proposal {
+      proposalId address service recordId change kind title sender status outcome reasons memoryId
+      choices { index outcome memoryId reasons }
+      arrivedAt decidedAt error
+    }
+    rule { id service kind sender subject keep reason madeBy madeAt }
+    settled
+    userErrors { path code message }
+  }
+}
+
+query BrainDryRunProposal(
+  $proposalId: String!,
+  $service: String!,
+  $recordId: String!,
+  $change: BrainProposalChange!,
+  $kind: BrainKind!,
+  $title: String,
+  $happenedFrom: String,
+  $happenedTo: String,
+  $happenedShape: JSON,
+  $properties: JSON,
+  $smallCopy: JSON,
+  $aliases: [String!],
+  $evidence: String
+)
+@mcpTool(name: "brain_dry_run_proposal", description: "What the intake would decide for a proposal now, without proposing it: nothing is kept, announced or recorded. The input is checked exactly as brain_propose_memory checks it (same fields), then classified: outcome (UPDATE, MARK_GONE, KEEP, FORGET or HOLD), the reasons, the memory it acts on (memoryId) and, for a HOLD, the choices it would wait with. Use it to try a filter rule or a kind of record before real ones arrive. userErrors explain an input that would be refused.") {
+  brainDryRunProposal(input: {
+    proposalId: $proposalId, source: { service: $service, recordId: $recordId }, change: $change,
+    kind: $kind, title: $title, happenedFrom: $happenedFrom, happenedTo: $happenedTo,
+    happenedShape: $happenedShape, properties: $properties, smallCopy: $smallCopy, aliases: $aliases,
+    evidence: $evidence
+  }) {
+    dryRun { outcome reasons memoryId choices { index outcome memoryId reasons } }
+    userErrors { path code message }
+  }
+}
+
+query BrainFilterRules($service: String)
+@mcpTool(name: "brain_filter_rules", description: "Lists the owner's filter rules, newest first (of one service when given): what a service's proposals of a kind become when no memory holds their record yet, kept or forgotten, with the reason shown with every decision. For mail a rule narrows by sender (an address, or @host for every address at that host and below it) and a part of the subject; the narrowest rule that applies decides, of equally narrow ones the oldest.") {
+  brainFilterRules(service: $service) {
+    id service kind sender subject keep reason madeBy madeAt
+  }
+}
+
+mutation BrainAddFilterRule(
+  $service: String!,
+  $kind: BrainKind!,
+  $keep: Boolean!,
+  $reason: String!,
+  $sender: String,
+  $subject: String
+)
+@mcpTool(name: "brain_add_filter_rule", description: "Adds a filter rule: proposals of this hub service (lowercase letters, digits, -; mail comes from `mail`) and kind are kept (keep true) or forgotten (keep false) when no memory holds their record yet. For mail give a sender (an address, or a host with or without @: kh.hu covers its subdomains too) and/or a subject part (any case); a mail rule needs at least one. reason is shown with every decision the rule makes: not empty, at most 200 characters. One rule per service, kind, sender and subject: an equal one is refused (FILTER_RULE_EXISTS). One action to undo it by (brain_undo_action); the held proposals the rule now decides are settled at once (settled counts them).") {
+  addBrainFilterRule(input: {
+    service: $service, kind: $kind, sender: $sender, subject: $subject, keep: $keep, reason: $reason
+  }) {
+    rule { id service kind sender subject keep reason madeBy madeAt }
+    actionId
+    settled
+    userErrors { path code message }
+  }
+}
+
+mutation BrainRemoveFilterRule($id: ID!)
+@mcpTool(name: "brain_remove_filter_rule", description: "Removes a filter rule by its id (from brain_filter_rules). Undoable (brain_undo_action with the actionId); what the rule decided before stays decided, and held proposals are not touched (settled is 0).") {
+  removeBrainFilterRule(input: { id: $id }) {
+    rule { id service kind sender subject keep reason madeBy madeAt }
+    actionId
+    settled
+    userErrors { path code message }
+  }
+}

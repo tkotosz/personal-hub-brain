@@ -21,6 +21,7 @@ use App\Domain\Memory\LinkType;
 use App\Domain\Memory\Memory;
 use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\MemoryStore;
+use LogicException;
 
 /**
  * What taking a merge back takes, read from the merge's own changes and the rows as they are now:
@@ -154,6 +155,8 @@ final readonly class PlanUnmerge
                 : $now,
             Table::Links => self::linkBack($before, $now, $back, $kept),
             Table::Memories => $this->fieldsBack($before, $after, $now),
+            // a merge never changes a filter rule
+            Table::FilterRules => throw new LogicException('A merge changed a filter rule'),
         };
 
         return Json::canonical($wanted) === Json::canonical($now)
@@ -248,6 +251,7 @@ final readonly class PlanUnmerge
             Table::References => $this->store->reference($key->mind, $key->id)?->toRow(),
             Table::Aliases => $this->store->alias($key->mind, $key->id)?->toRow(),
             Table::Links => $this->store->link($key->mind, $key->id)?->toRow(),
+            Table::FilterRules => throw new LogicException('A merge changed a filter rule'),
         };
     }
 

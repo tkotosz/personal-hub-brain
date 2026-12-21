@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Infrastructure\Postgres\Connection;
+use App\Infrastructure\Postgres\PostgresCandidates;
 use App\Infrastructure\Postgres\PostgresMemoryStore;
 use App\Infrastructure\Postgres\PostgresRows;
 use LogicException;
@@ -45,6 +46,12 @@ final class TestDatabase
     public static function store(PDO $pdo, ?PostgresRows $rows = null): PostgresMemoryStore
     {
         return new PostgresMemoryStore($pdo, $rows ?? new PostgresRows($pdo), new SystemClock(), self::events($pdo));
+    }
+
+    /** The PostgreSQL candidates on this database, announcing into its outbox table. */
+    public static function candidates(PDO $pdo): PostgresCandidates
+    {
+        return new PostgresCandidates($pdo, new SystemClock(), self::events($pdo));
     }
 
     /** What a store records its announcements with: the outbox table of this database, as the service's `brain`. */

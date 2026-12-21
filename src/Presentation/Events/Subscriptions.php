@@ -13,6 +13,6 @@ final readonly class Subscriptions
 {
     public const string QUEUE = 'brain';
 
-    /** @var list<string> the search service's request to resend the search documents */
-    public const array PATTERNS = ['search.reindex.requested'];
+    /** @var list<string> the search service's request to resend the search documents; the brain's own received proposals */
+    public const array PATTERNS = ['search.reindex.requested', 'brain.proposal.received'];
 }

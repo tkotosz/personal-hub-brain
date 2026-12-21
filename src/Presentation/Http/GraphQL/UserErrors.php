@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Presentation\Http\GraphQL;
 
 use App\Application\AddAlias\Error\AliasTaken;
+use App\Application\AnswerProposal\Error\CantRemember;
+use App\Application\AnswerProposal\Error\NoSuchChoice;
+use App\Application\AnswerProposal\Error\NotHeld;
 use App\Application\ChangeMemory\Error\FieldLocked;
 use App\Application\DeleteMemory\Error\AlreadyDeleted;
 use App\Application\LinkMemories\Error\AlreadyLinked;
@@ -14,12 +17,14 @@ use App\Application\MergeMemories\Error\DifferentKinds;
 use App\Application\MergeMemories\Error\DifferentMinds;
 use App\Application\MergeMemories\Error\KeepTheLed;
 use App\Application\MergeMemories\Error\SameMemory;
+use App\Application\ProposeMemory\Error\ProposalIdTaken;
 use App\Application\RemoveReference\Error\LeadingReference;
 use App\Application\RestoreMemory\Error\MergedAway;
 use App\Application\RestoreMemory\Error\NotDeleted;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
 use App\Application\Shared\Error\ReferenceTaken;
+use App\Application\Shared\Error\RuleExists;
 use App\Application\UndoAction\Error\AlreadyUndone;
 use App\Application\UndoAction\Error\UndoBlocked;
 use App\Application\UnmergeMemories\Error\MergeTakenBack;
@@ -53,7 +58,7 @@ final class UserErrors
         InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|ReferenceTaken|LeadingReference|LinkToItself
         |AlreadyLinked|FieldLocked|AlreadyDeleted|NotDeleted|MergedAway|AlreadyUndone|UndoBlocked
         |SameMemory|DifferentKinds|DifferentMinds|BothLed|KeepTheLed|NotAMerge|MergeTakenBack
-        |ChangedMeanwhile $error,
+        |ProposalIdTaken|RuleExists|NotHeld|NoSuchChoice|CantRemember|ChangedMeanwhile $error,
     ): array {
         return [match (true) {
             $error instanceof InvalidValue => [
@@ -175,6 +180,34 @@ final class UserErrors
                 'code' => 'ALREADY_TAKEN_BACK',
                 'message' => "The merge {$error->merge->asString()} was taken back before (undone or unmerged):"
                     . ' the memory merged away is back.',
+            ],
+            $error instanceof ProposalIdTaken => [
+                'path' => ['input', 'proposalId'],
+                'code' => 'PROPOSAL_ID_TAKEN',
+                'message' => "The proposal id \"{$error->proposalId}\" was already used with other contents.",
+            ],
+            $error instanceof RuleExists => [
+                'path' => null,
+                'code' => 'FILTER_RULE_EXISTS',
+                'message' => "A filter rule for the same service, kind, sender and subject exists already:"
+                    . " {$error->existing->id->asString()} ({$error->existing->describe()}).",
+            ],
+            $error instanceof NotHeld => [
+                'path' => ['input', 'proposalId'],
+                'code' => 'NOT_HELD',
+                'message' => "The proposal \"{$error->proposalId}\" is not waiting for an answer: it is"
+                    . " {$error->state->value}.",
+            ],
+            $error instanceof NoSuchChoice => [
+                'path' => ['input', 'choice'],
+                'code' => 'NO_SUCH_CHOICE',
+                'message' => "The proposal has no choice {$error->choice}: it has {$error->choices}, indexes 0 to "
+                    . max(0, $error->choices - 1) . '.',
+            ],
+            $error instanceof CantRemember => [
+                'path' => ['input', 'remember'],
+                'code' => 'CANT_REMEMBER',
+                'message' => "The answer can't be remembered: {$error->reason}.",
             ],
             $error instanceof ChangedMeanwhile => [
                 'path' => null,

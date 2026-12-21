@@ -5,11 +5,17 @@ declare(strict_types=1);
 namespace App\Presentation\Http\GraphQL;
 
 use App\Presentation\Http\GraphQL\Fields\AddBrainAliasMutation;
+use App\Presentation\Http\GraphQL\Fields\AddBrainFilterRuleMutation;
 use App\Presentation\Http\GraphQL\Fields\AddBrainNoteMutation;
 use App\Presentation\Http\GraphQL\Fields\AddBrainReferenceMutation;
+use App\Presentation\Http\GraphQL\Fields\AnswerBrainProposalMutation;
 use App\Presentation\Http\GraphQL\Fields\AttachBrainFileMutation;
 use App\Presentation\Http\GraphQL\Fields\BrainActionsQuery;
+use App\Presentation\Http\GraphQL\Fields\BrainDryRunProposalQuery;
+use App\Presentation\Http\GraphQL\Fields\BrainFilterRulesQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainMemoryQuery;
+use App\Presentation\Http\GraphQL\Fields\BrainProposalQuery;
+use App\Presentation\Http\GraphQL\Fields\BrainReviewPileQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainSearchQuery;
 use App\Presentation\Http\GraphQL\Fields\ChangeBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\ChangeBrainNoteMutation;
@@ -18,7 +24,9 @@ use App\Presentation\Http\GraphQL\Fields\DeleteBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\LinkBrainMemoriesMutation;
 use App\Presentation\Http\GraphQL\Fields\MarkBrainReferenceMutation;
 use App\Presentation\Http\GraphQL\Fields\MergeBrainMemoriesMutation;
+use App\Presentation\Http\GraphQL\Fields\ProposeBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\RemoveBrainAliasMutation;
+use App\Presentation\Http\GraphQL\Fields\RemoveBrainFilterRuleMutation;
 use App\Presentation\Http\GraphQL\Fields\RemoveBrainNoteMutation;
 use App\Presentation\Http\GraphQL\Fields\RemoveBrainReferenceMutation;
 use App\Presentation\Http\GraphQL\Fields\RestoreBrainMemoryMutation;
@@ -43,6 +51,9 @@ final class AdminSubgraph
         private readonly BrainSearchQuery $brainSearch,
         private readonly BrainMemoryQuery $brainMemory,
         private readonly BrainActionsQuery $brainActions,
+        private readonly BrainProposalQuery $brainProposal,
+        private readonly BrainReviewPileQuery $brainReviewPile,
+        private readonly BrainDryRunProposalQuery $brainDryRunProposal,
         private readonly CreateBrainMemoryMutation $createBrainMemory,
         private readonly ChangeBrainMemoryMutation $changeBrainMemory,
         private readonly DeleteBrainMemoryMutation $deleteBrainMemory,
@@ -61,6 +72,11 @@ final class AdminSubgraph
         private readonly AttachBrainFileMutation $attachBrainFile,
         private readonly MergeBrainMemoriesMutation $mergeBrainMemories,
         private readonly UnmergeBrainMemoriesMutation $unmergeBrainMemories,
+        private readonly ProposeBrainMemoryMutation $proposeBrainMemory,
+        private readonly BrainFilterRulesQuery $brainFilterRules,
+        private readonly AddBrainFilterRuleMutation $addBrainFilterRule,
+        private readonly RemoveBrainFilterRuleMutation $removeBrainFilterRule,
+        private readonly AnswerBrainProposalMutation $answerBrainProposal,
     ) {
     }
 
@@ -72,6 +88,10 @@ final class AdminSubgraph
                 'Query.brainSearch' => fn (mixed $root, array $args): array => ($this->brainSearch)($args),
                 'Query.brainMemory' => fn (mixed $root, array $args): ?array => ($this->brainMemory)($args),
                 'Query.brainActions' => fn (mixed $root, array $args): array => ($this->brainActions)($args),
+                'Query.brainProposal' => fn (mixed $root, array $args): ?array => ($this->brainProposal)($args),
+                'Query.brainReviewPile' => fn (mixed $root, array $args): array => ($this->brainReviewPile)($args),
+                'Query.brainDryRunProposal' => fn (mixed $root, array $args): array
+                    => ($this->brainDryRunProposal)($args),
                 'Mutation.createBrainMemory' => fn (mixed $root, array $args, mixed $context): array
                     => ($this->createBrainMemory)($args, self::client($context)),
                 'Mutation.changeBrainMemory' => fn (mixed $root, array $args, mixed $context): array
@@ -108,6 +128,15 @@ final class AdminSubgraph
                     => ($this->mergeBrainMemories)($args, self::client($context)),
                 'Mutation.unmergeBrainMemories' => fn (mixed $root, array $args, mixed $context): array
                     => ($this->unmergeBrainMemories)($args, self::client($context)),
+                'Mutation.proposeBrainMemory' => fn (mixed $root, array $args): array
+                    => ($this->proposeBrainMemory)($args),
+                'Query.brainFilterRules' => fn (mixed $root, array $args): array => ($this->brainFilterRules)($args),
+                'Mutation.addBrainFilterRule' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->addBrainFilterRule)($args, self::client($context)),
+                'Mutation.removeBrainFilterRule' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->removeBrainFilterRule)($args, self::client($context)),
+                'Mutation.answerBrainProposal' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->answerBrainProposal)($args, self::client($context)),
             ],
         );
     }

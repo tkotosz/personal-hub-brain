@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Ports\Events;
 
+use App\Application\Intake\IntakeRun;
+use App\Application\ProcessProposal\Data\ProposalToProcess;
+use App\Application\ProcessProposal\ProcessProposal;
 use App\Application\ResendSearchDocuments\Data\ReindexRequested;
 use App\Application\ResendSearchDocuments\Data\Resent;
 use App\Application\ResendSearchDocuments\ResendSearchDocuments;
@@ -101,6 +104,76 @@ final class HandleEventTest extends TestCase
         } catch (RuntimeException $e) {
             self::assertStringContainsString('database down', $e->getMessage());
         }
+    }
+
+    public function testAReceivedProposalIsTheCommandAndARepeatIsSkipped(): void
+    {
+        $received = [];
+        $handle = self::proposalHandler(self::recording($received));
+        $event = new CloudEvent('e1', 'brain', 'brain.proposal.received', [
+            'proposalId' => 'p-1',
+            'candidateId' => 'c-1',
+        ]);
+
+        $handle($event);
+        $handle($event);
+
+        self::assertEquals([new ProposalToProcess('p-1')], $received);
+    }
+
+    public function testAReceivedProposalWithoutAnIdIsLeftAlone(): void
+    {
+        $received = [];
+        $handle = self::proposalHandler(self::recording($received));
+
+        $handle(new CloudEvent('e1', 'brain', 'brain.proposal.received', ['proposalId' => 7]));
+        $handle(new CloudEvent('e2', 'brain', 'brain.proposal.received', 'not an object'));
+
+        self::assertSame([], $received);
+    }
+
+    /**
+     * @param list<ProposalToProcess> $received
+     * @return Pipeline<ProposalToProcess, IntakeRun, BrokenPipe>
+     */
+    private static function recording(array &$received): Pipeline
+    {
+        return Pipeline::for(ProposalToProcess::class)->pipe(
+            static function (ProposalToProcess $proposal) use (&$received): IntakeRun {
+                $received[] = $proposal;
+
+                return new IntakeRun();
+            },
+        );
+    }
+
+    public function testAnIntakeThatBrokeThrows(): void
+    {
+        $broke = new BrokenPipe(new RuntimeException('database down'), 'Process');
+        $handle = self::proposalHandler(StandIn::giving($broke));
+
+        try {
+            $handle(new CloudEvent('e1', 'brain', 'brain.proposal.received', ['proposalId' => 'p-1']));
+            self::fail('The failure was swallowed');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('database down', $e->getMessage());
+        }
+    }
+
+    /** @param StandIn|Pipeline<ProposalToProcess, IntakeRun, BrokenPipe> $process */
+    private static function proposalHandler(StandIn|Pipeline $process): HandleEvent
+    {
+        $pdo = new PDO('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $pdo->exec(
+            'CREATE TABLE processed_events (consumer TEXT, event_id TEXT, processed_at TEXT, '
+            . 'PRIMARY KEY (consumer, event_id))',
+        );
+
+        return TestContainer::create([
+            Pipelines::class => static fn (Container $c): Pipelines => new Pipelines($c)
+                ->with([ProcessProposal::class => $process]),
+            Deduplication::class => new Deduplication($pdo),
+        ])->get(HandleEvent::class);
     }
 
     /** @param array<string, mixed> $data */
