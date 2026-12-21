@@ -20,6 +20,7 @@ use PHPat\Test\PHPat;
 use Psr\Clock\ClockInterface;
 use RuntimeException;
 use Throwable;
+use Transliterator;
 use Turnout\Pipeline\DomainError;
 
 /**
@@ -49,6 +50,8 @@ final class Layers
                 Selector::classname(DateTimeZone::class),
                 Selector::classname(Exception::class),
                 Selector::classname(JsonException::class),
+                // words folded to lower case without accents (Words)
+                Selector::classname(Transliterator::class),
                 Selector::inNamespace('Safe'),
                 // a value that can't be made (InvalidText) is a domain error, as the pipeline knows them
                 Selector::classname(DomainError::class),

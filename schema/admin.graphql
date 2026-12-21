@@ -229,6 +229,31 @@ type BrainUndoPayload {
   userErrors: [UserError!]!
 }
 
+"Which minds a search looks in."
+enum BrainSearchMind {
+  "The owner's mind."
+  OWNER
+  "Claude's mind."
+  CLAUDE
+  "Both."
+  BOTH
+}
+
+"What a search found."
+type BrainSearchResult {
+  "Best first: at most as many as asked."
+  hits: [BrainSearchHit!]!
+  "How many memories matched in all."
+  total: Int!
+}
+
+"A memory a search found, and where its words matched."
+type BrainSearchHit {
+  memory: BrainMemorySummary!
+  "Where the words matched: `title`, `alias \"<the alias>\"`, `a note`, `its evidence`, or `a near spelling`."
+  matchedIn: [String!]!
+}
+
 input CreateBrainMemoryInput {
   "The owner's (default), or Claude's own for its know-how."
   mind: BrainMind = OWNER
@@ -495,6 +520,21 @@ type BrainMergePayload {
 }
 
 type Query {
+  """
+  Memories found by words (any language, accents optional, inside longer words too): every word in
+  a memory's title, an alias, a note or its evidence. The owner's mind unless `mind` says otherwise;
+  deleted ones only when `deleted` is true; narrowed to a `kind` and to memories that happened
+  between `happenedFrom` and `happenedTo` (either end open). `first` 20 when left out, 1 to 50.
+  """
+  brainSearch(
+    words: String!
+    mind: BrainSearchMind
+    kind: BrainKind
+    happenedFrom: DateTime
+    happenedTo: DateTime
+    deleted: Boolean
+    first: Int
+  ): BrainSearchResult!
   "One memory with everything it has, deleted or not; null when there is none."
   brainMemory(id: ID!): BrainMemory
   """

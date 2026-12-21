@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use App\Application\GetMemory\ReadModel\MemoryViews;
 use App\Application\RecentActions\ReadModel\ActionHistory;
+use App\Application\SearchMemories\ReadModel\MemorySearch;
 use App\Domain\Memory\MemoryStore;
 use App\Infrastructure\Events\CorrelationIdExtension;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresActionHistory;
+use App\Infrastructure\Postgres\PostgresMemorySearch;
 use App\Infrastructure\Postgres\PostgresMemoryStore;
 use App\Infrastructure\Postgres\PostgresMemoryViews;
 use App\Presentation\Cli\Cli;
@@ -63,6 +65,7 @@ return [
     MemoryStore::class => PostgresMemoryStore::class,
     MemoryViews::class => PostgresMemoryViews::class,
     ActionHistory::class => PostgresActionHistory::class,
+    MemorySearch::class => PostgresMemorySearch::class,
     ClockInterface::class => SystemClock::class,
 
     // events: recorded in the outbox table in the change's transaction, with the trace and the

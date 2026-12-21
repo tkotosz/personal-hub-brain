@@ -10,6 +10,7 @@ use App\Presentation\Http\GraphQL\Fields\AddBrainReferenceMutation;
 use App\Presentation\Http\GraphQL\Fields\AttachBrainFileMutation;
 use App\Presentation\Http\GraphQL\Fields\BrainActionsQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainMemoryQuery;
+use App\Presentation\Http\GraphQL\Fields\BrainSearchQuery;
 use App\Presentation\Http\GraphQL\Fields\ChangeBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\ChangeBrainNoteMutation;
 use App\Presentation\Http\GraphQL\Fields\CreateBrainMemoryMutation;
@@ -39,6 +40,7 @@ final class AdminSubgraph
     private ?Subgraph $subgraph = null;
 
     public function __construct(
+        private readonly BrainSearchQuery $brainSearch,
         private readonly BrainMemoryQuery $brainMemory,
         private readonly BrainActionsQuery $brainActions,
         private readonly CreateBrainMemoryMutation $createBrainMemory,
@@ -67,6 +69,7 @@ final class AdminSubgraph
         return $this->subgraph ??= new Subgraph(
             sdl: file_get_contents(dirname(__DIR__, 4) . '/schema/admin.graphql'),
             resolvers: [
+                'Query.brainSearch' => fn (mixed $root, array $args): array => ($this->brainSearch)($args),
                 'Query.brainMemory' => fn (mixed $root, array $args): ?array => ($this->brainMemory)($args),
                 'Query.brainActions' => fn (mixed $root, array $args): array => ($this->brainActions)($args),
                 'Mutation.createBrainMemory' => fn (mixed $root, array $args): array
