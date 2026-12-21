@@ -51,6 +51,7 @@ final readonly class MakeAlias
             "add the alias \"{$alias->name}\" to \"{$memory->title}\"",
             Table::Aliases,
             new ItemRef($alias->mind, $alias->id),
+            $memory->ref,
             null,
             $alias->toRow(),
         );

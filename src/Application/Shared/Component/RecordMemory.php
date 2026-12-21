@@ -23,13 +23,13 @@ final readonly class RecordMemory
         $after = $memory->after->toRow();
         $before = $memory->before?->toRow();
         if ($before === $after) {
-            return new Recorded($memory->after->ref->asString(), null);
+            return new Recorded($memory->after->ref->asString(), null, $memory->after->ref->asString());
         }
         $change = $before === null
             ? RowChange::add(Table::Memories, $after)
             : RowChange::update(Table::Memories, $before, $after);
         $action = $this->recorder->record($memory->by, $memory->reason, [$change]);
 
-        return $action instanceof ChangedMeanwhile ? $action : new Recorded($memory->after->ref->asString(), $action);
+        return $action instanceof ChangedMeanwhile ? $action : new Recorded($memory->after->ref->asString(), $action, $memory->after->ref->asString());
     }
 }

@@ -73,7 +73,7 @@ final class ApplicationTest extends TestCase
         $id = self::at($made, ['data', 'createBrainMemory', 'memory', 'id']);
 
         $added = Responses::json($kernel->handle(Requests::json('/graphql/admin', [
-            'query' => 'mutation($id: ID!) { addBrainAlias(input: {memoryId: $id, name: "the Balaton loop"})'
+            'query' => 'mutation($id: ID!) { addBrainAlias(input: {memoryId: $id, alias: "the Balaton loop"})'
                 . ' { memory { aliases { id name } } userErrors { code } } }',
             'variables' => ['id' => $id],
         ])));

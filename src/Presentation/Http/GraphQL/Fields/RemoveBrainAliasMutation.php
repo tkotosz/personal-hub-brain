@@ -39,9 +39,8 @@ final readonly class RemoveBrainAliasMutation
         ));
 
         return match (true) {
-            // the alias is gone: the result names the memory it was on
             $recorded instanceof Recorded => [
-                'memory' => $this->shapes->memoryAt($recorded->ref),
+                'memory' => $this->shapes->memoryAt($recorded->memory),
                 'actionId' => $recorded->action?->asString(),
                 'userErrors' => [],
             ],

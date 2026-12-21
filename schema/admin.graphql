@@ -219,7 +219,7 @@ input AddBrainAliasInput {
   "The memory to name: `owner/<uuid>`, not deleted."
   memoryId: ID!
   "The other name, not empty, at most 200 characters; a memory has each name once, whatever the letters' case."
-  name: String!
+  alias: String!
   "Where the change is made (the phone, Claude Code on the server); kept with the change."
   context: String
   "Why the change is made; kept with the change."

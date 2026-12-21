@@ -34,16 +34,15 @@ final readonly class AddBrainAliasMutation
     public function __invoke(array $args): array
     {
         $input = Arguments::input($args);
-        $memory = Arguments::string($input, 'memoryId') ?? '';
         $recorded = $this->pipelines->run(AddAlias::class, new AliasToAdd(
             $this->caller->by(Arguments::string($input, 'context'), Arguments::string($input, 'reason')),
-            $memory,
-            Arguments::string($input, 'name') ?? '',
+            Arguments::string($input, 'memoryId') ?? '',
+            Arguments::string($input, 'alias') ?? '',
         ));
 
         return match (true) {
             $recorded instanceof Recorded => [
-                'memory' => $this->shapes->memoryAt($memory),
+                'memory' => $this->shapes->memoryAt($recorded->memory),
                 'actionId' => $recorded->action?->asString(),
                 'userErrors' => [],
             ],

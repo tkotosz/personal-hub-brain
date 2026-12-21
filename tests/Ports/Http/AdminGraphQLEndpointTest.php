@@ -58,7 +58,9 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testTheInputIsTheCommandByTheOwner(): void
     {
-        $create = StandIn::giving(new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')));
+        $create = StandIn::giving(
+            new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+        );
 
         self::send(self::query(
             'mutation($input: CreateBrainMemoryInput!) { createBrainMemory(input: $input) { actionId } }',
@@ -91,7 +93,7 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testTheMindIsTheOwnersUnlessSaid(): void
     {
-        $create = StandIn::giving(new Recorded(self::MEMORY, null));
+        $create = StandIn::giving(new Recorded(self::MEMORY, null, self::MEMORY));
 
         self::send(self::query(
             'mutation { createBrainMemory(input: {kind: NOTE, title: "Water meter", origin: "read it"}) { actionId } }',
@@ -112,7 +114,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             . '{ memory { id title } actionId userErrors { code } } }',
         ), [
             CreateMemory::class => StandIn::giving(
-                new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')),
+                new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
             ),
             GetMemory::class => $get,
         ]);
@@ -186,13 +188,15 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testTheAliasInputIsTheCommandByTheOwner(): void
     {
-        $add = StandIn::giving(new Recorded(self::ALIAS, TestRows::id('00000000-0000-7000-8000-000000000009')));
+        $add = StandIn::giving(
+            new Recorded(self::ALIAS, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+        );
 
         self::send(self::query(
             'mutation($input: AddBrainAliasInput!) { addBrainAlias(input: $input) { actionId } }',
             ['input' => [
                 'memoryId' => self::MEMORY,
-                'name' => 'the Balaton loop',
+                'alias' => 'the Balaton loop',
                 'context' => 'the phone',
                 'reason' => 'what we call it',
             ]],
@@ -209,11 +213,11 @@ final class AdminGraphQLEndpointTest extends TestCase
         $get = StandIn::giving(self::view());
 
         $answer = self::send(self::query(
-            'mutation { addBrainAlias(input: {memoryId: "' . self::MEMORY . '", name: "the loop"}) '
+            'mutation { addBrainAlias(input: {memoryId: "' . self::MEMORY . '", alias: "the loop"}) '
             . '{ memory { id } actionId userErrors { code } } }',
         ), [
             AddAlias::class => StandIn::giving(
-                new Recorded(self::ALIAS, TestRows::id('00000000-0000-7000-8000-000000000009')),
+                new Recorded(self::ALIAS, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
             ),
             GetMemory::class => $get,
         ]);
@@ -236,7 +240,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         yield 'a name the memory has' => [
             new AliasTaken('The Balaton Loop', new ItemRef(Mind::Owner, TestRows::id(self::id(self::ALIAS)))),
             [
-                'path' => ['input', 'name'],
+                'path' => ['input', 'alias'],
                 'code' => 'ALIAS_TAKEN',
                 'message' => 'The memory is already called "The Balaton Loop" (' . self::ALIAS . ').',
             ],
@@ -268,7 +272,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     public function testAnAliasRefusalIsAUserError(object $refusal, array $userError): void
     {
         $answer = self::send(self::query(
-            'mutation { addBrainAlias(input: {memoryId: "' . self::MEMORY . '", name: "x"}) '
+            'mutation { addBrainAlias(input: {memoryId: "' . self::MEMORY . '", alias: "x"}) '
             . '{ memory { id } actionId userErrors { path code message } } }',
         ), [AddAlias::class => StandIn::giving($refusal)]);
 
@@ -281,7 +285,9 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testTheRemovedAliasIsTheCommandAndTheMemoryItWasOnIsRead(): void
     {
-        $remove = StandIn::giving(new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009')));
+        $remove = StandIn::giving(
+            new Recorded(self::ALIAS, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
+        );
         $get = StandIn::giving(self::view());
 
         $answer = self::send(self::query(

@@ -17,8 +17,9 @@ use App\Domain\Memory\InvalidValue;
  */
 final class UserErrors
 {
-    /** The input fields named otherwise than the domain's field in camelCase: memories pointed at. */
+    /** The input fields named otherwise than the domain's field in camelCase: memories named or pointed at. */
     private const array INPUT_FIELDS = [
+        'memory' => 'memoryId',
         'origin_memory' => 'originMemoryId',
         'happened_in' => 'happenedInId',
         'recorded_in' => 'recordedInId',
@@ -49,7 +50,7 @@ final class UserErrors
                     . ' restored.',
             ],
             $error instanceof AliasTaken => [
-                'path' => ['input', 'name'],
+                'path' => ['input', 'alias'],
                 'code' => 'ALIAS_TAKEN',
                 'message' => "The memory is already called \"{$error->alias}\" ({$error->existing->asString()}).",
             ],

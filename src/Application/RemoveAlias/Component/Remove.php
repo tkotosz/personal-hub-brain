@@ -4,45 +4,40 @@ declare(strict_types=1);
 
 namespace App\Application\RemoveAlias\Component;
 
-use App\Application\RemoveAlias\Data\AliasToRecordRemoved;
 use App\Application\RemoveAlias\Data\AliasToRemove;
+use App\Application\Shared\Data\ItemToRecord;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
-use App\Application\Shared\Memories;
+use App\Application\Shared\Items;
+use App\Domain\ChangeLog\Table;
+use App\Domain\Memory\Alias;
 use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\ItemRef;
-use App\Domain\Memory\Memory;
-use App\Domain\Memory\MemoryStore;
 use RuntimeException;
 
-/** The alias a request names, on a memory that is not deleted: a deleted memory's aliases stay as they are. */
+/** The alias a request names, on a memory that is not deleted, to remove. */
 final readonly class Remove
 {
-    public function __construct(private MemoryStore $store, private Memories $memories)
+    public function __construct(private Items $items)
     {
     }
 
     /** @throws RuntimeException the store is down */
-    public function __invoke(AliasToRemove $remove): AliasToRecordRemoved|InvalidValue|NotFound|MemoryIsDeleted
+    public function __invoke(AliasToRemove $remove): ItemToRecord|InvalidValue|NotFound|MemoryIsDeleted
     {
-        $item = ItemRef::from($remove->alias, 'alias');
-        if ($item instanceof InvalidValue) {
-            return $item;
-        }
-        $alias = $this->store->alias($item->mind, $item->id);
-        if ($alias === null) {
-            return new NotFound('alias', $remove->alias);
-        }
-        $memory = $this->memories->live($alias->memory()->asString());
-        if (!$memory instanceof Memory) {
-            return $memory instanceof InvalidValue ? new NotFound('memory', $alias->memory()->asString()) : $memory;
+        $alias = $this->items->alias($remove->alias);
+        if (!$alias instanceof Alias) {
+            return $alias;
         }
 
-        return new AliasToRecordRemoved(
+        return new ItemToRecord(
             $remove->by,
-            $alias,
-            $memory->ref,
-            "remove the alias \"{$alias->name}\" from \"{$memory->title}\"",
+            "remove the alias \"{$alias->name}\" from \"{$this->items->titleOf($alias->memory())}\"",
+            Table::Aliases,
+            new ItemRef($alias->mind, $alias->id),
+            $alias->memory(),
+            $alias->toRow(),
+            null,
         );
     }
 }

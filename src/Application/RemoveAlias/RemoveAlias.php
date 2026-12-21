@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Application\RemoveAlias;
 
-use App\Application\RemoveAlias\Component\RecordRemoval;
 use App\Application\RemoveAlias\Component\Remove;
 use App\Application\RemoveAlias\Data\AliasToRemove;
+use App\Application\Shared\Component\RecordItem;
 use App\Application\Shared\Data\Recorded;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
@@ -23,6 +23,6 @@ final readonly class RemoveAlias
     {
         return Pipeline::for(AliasToRemove::class, 'Remove an alias')
             ->pipe(Remove::class)
-            ->pipe(RecordRemoval::class);
+            ->pipe(RecordItem::class);
     }
 }
