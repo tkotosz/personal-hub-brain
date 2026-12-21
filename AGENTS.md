@@ -71,6 +71,8 @@ image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
   (`tests/Architecture/ConventionsTest.php`, PHPUnit): every context is listed in `behat.php`,
   every endpoint is named in `Api` and every command in `Cli`; a failure names the line to write.
   A service that drops a convention deletes its test.
+- The repository is public. Tests, fixtures, seeds and examples use invented people, names,
+  dates, addresses and emails, never real ones from the owner's life or from imported data.
 - `composer.lock` is committed. CI (`.github/workflows/ci.yml`) installs from it and audits it
   (`composer audit --locked`), daily too. Composer runs on the host (it needs git for the VCS
   repositories): `composer require … --ignore-platform-req=ext-amqp
