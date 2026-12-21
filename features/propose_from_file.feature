@@ -1,15 +1,15 @@
 Feature: Propose records from a file
   In order to bring records of a service into the brain in one go
   As the system (the console command brain:propose)
-  I want to propose every record of a file, and have the intake decide them
+  I want to propose every record of a file, for the worker to decide
 
   Rules:
     - The file has one JSON object a line, each a proposal as GraphQL takes it: enum values by their GraphQL names (OBSERVED, ACTIVITY), the source as service and recordId.
-    - Each line is proposed as a proposal is; a line already proposed with the same contents is already there. Then the intake decides every proposal waiting, so the command ends with everything decided.
+    - Each line is proposed as a proposal is; a line already proposed with the same contents is already there. The command never runs the intake itself: the worker decides each proposal, one intake at a time.
     - A line that is refused (with its line number and why) does not stop the others; the command then fails.
     - A dry run checks and classifies every line and writes nothing.
 
-  Scenario: A file proposes its records and the intake decides them
+  Scenario: A file proposes its records, and the worker decides them
     Given a file of proposals with the lines:
       """
       {"proposalId": "p-1", "source": {"service": "activities", "recordId": "ride-1"}, "change": "OBSERVED", "kind": "ACTIVITY", "title": "Morning ride", "properties": {"sport": "cycling"}}
@@ -18,9 +18,9 @@ Feature: Propose records from a file
     When the command proposes the file
     Then the command succeeds, saying:
       """
-      Proposed 2, already there 0, refused 0.
-      Intake: 2 in: 1 kept, 1 held
+      Proposed 2, already there 0, refused 0. The worker decides them: read each with brainProposal, or the review pile.
       """
+    And the intake processes the waiting candidates
     And there is an activity "Morning ride" made by the system, proposed by activities, holding "hub://activities/ride-1"
     And the proposal "p-2" is held: no filter rule applies, with the choices keep, forget
 
@@ -33,9 +33,9 @@ Feature: Propose records from a file
     When the command proposes the file
     Then the command succeeds, saying:
       """
-      Proposed 0, already there 1, refused 0.
-      Intake: nothing waiting
+      Proposed 0, already there 1, refused 0. The worker decides them: read each with brainProposal, or the review pile.
       """
+    And the intake processes the waiting candidates
     And there is 1 memory
 
   Scenario: A line that is refused does not stop the others
@@ -50,11 +50,11 @@ Feature: Propose records from a file
     When the command proposes the file
     Then the command fails, saying:
       """
-      Proposed 2, already there 0, refused 2.
+      Proposed 2, already there 0, refused 2. The worker decides them: read each with brainProposal, or the review pile.
       line 2 is no JSON: Syntax error
       line 4: properties of an activity need its sport
-      Intake: 2 in: 2 kept
       """
+    And the intake processes the waiting candidates
     And there are 2 memories
 
   Scenario: A proposal id used before with other contents is refused
@@ -70,9 +70,8 @@ Feature: Propose records from a file
     When the command proposes the file
     Then the command fails, saying:
       """
-      Proposed 0, already there 0, refused 1.
+      Proposed 0, already there 0, refused 1. The worker decides them: read each with brainProposal, or the review pile.
       line 1: the proposal id "p-1" was already used with other contents
-      Intake: nothing waiting
       """
 
   Scenario: A dry run writes nothing

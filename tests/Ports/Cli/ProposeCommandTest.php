@@ -7,8 +7,6 @@ namespace App\Tests\Ports\Cli;
 use App\Application\DryRunProposal\DryRunProposal;
 use App\Application\GetProposal\Data\WhichProposal;
 use App\Application\GetProposal\GetProposal;
-use App\Application\Intake\IntakeRun;
-use App\Application\ProcessCandidates\ProcessCandidates;
 use App\Application\ProposeMemory\Data\MemoryProposal;
 use App\Application\ProposeMemory\Error\ProposalIdTaken;
 use App\Application\ProposeMemory\ProposeMemory;
@@ -46,6 +44,8 @@ use function Safe\unlink;
  */
 final class ProposeCommandTest extends TestCase
 {
+    private const string WORKER = ' The worker decides them: read each with brainProposal, or the review pile.';
+
     private const string ACTIVITY = '{"proposalId": "p-1", "source": {"service": "activities", "recordId": "ride-1"},'
         . ' "change": "OBSERVED", "kind": "ACTIVITY", "title": "Morning ride", "happenedFrom": "2026-12-20T08:00:00Z",'
         . ' "happenedShape": {"type": "Point", "coordinates": [19.04, 47.5]}, "properties": {"sport": "cycling"},'
@@ -71,7 +71,6 @@ final class ProposeCommandTest extends TestCase
         self::propose($this->file, false, [
             ProposeMemory::class => $propose,
             GetProposal::class => StandIn::giving(new NotFound('proposal', 'p-1')),
-            ProcessCandidates::class => StandIn::giving(new IntakeRun()),
         ]);
 
         self::assertEquals(new MemoryProposal(
@@ -91,18 +90,17 @@ final class ProposeCommandTest extends TestCase
         ), $propose->received());
     }
 
-    public function testWhatIsProposedIsCountedAndTheIntakeRunsAfter(): void
+    public function testWhatIsProposedIsCountedAndLeftToTheWorker(): void
     {
         file_put_contents($this->file, self::ACTIVITY . "\n\n" . str_replace('p-1', 'p-2', self::ACTIVITY) . "\n");
 
         $outcome = self::propose($this->file, false, [
             ProposeMemory::class => StandIn::giving(self::receipt()),
             GetProposal::class => StandIn::giving(new NotFound('proposal', 'p-1')),
-            ProcessCandidates::class => StandIn::giving(new IntakeRun(2, ['keep' => 2])),
         ]);
 
         self::assertSame(Outcome::SUCCESS, $outcome->code);
-        self::assertSame([['Proposed 2, already there 0, refused 0.', 'Intake: 2 in: 2 kept']], self::texts($outcome));
+        self::assertSame([['Proposed 2, already there 0, refused 0.' . self::WORKER]], self::texts($outcome));
     }
 
     public function testAProposalThatWasThereBeforeIsAlreadyThere(): void
@@ -112,12 +110,11 @@ final class ProposeCommandTest extends TestCase
         $outcome = self::propose($this->file, false, [
             ProposeMemory::class => StandIn::giving(self::receipt()),
             GetProposal::class => StandIn::giving(self::receipt()),
-            ProcessCandidates::class => StandIn::giving(new IntakeRun()),
         ]);
 
         self::assertSame(Outcome::SUCCESS, $outcome->code);
         self::assertSame(
-            [['Proposed 0, already there 1, refused 0.', 'Intake: nothing waiting']],
+            [['Proposed 0, already there 1, refused 0.' . self::WORKER]],
             self::texts($outcome),
         );
     }
@@ -135,19 +132,18 @@ final class ProposeCommandTest extends TestCase
         $outcome = self::propose($this->file, false, [
             ProposeMemory::class => StandIn::giving(self::receipt()),
             GetProposal::class => StandIn::giving(new NotFound('proposal', 'p-1')),
-            ProcessCandidates::class => StandIn::giving(new IntakeRun(1, ['keep' => 1])),
         ]);
 
         self::assertSame(Outcome::FAILURE, $outcome->code);
         $lines = self::texts($outcome)[0];
-        self::assertSame('Proposed 1, already there 0, refused 6.', $lines[0]);
+        self::assertSame('Proposed 1, already there 0, refused 6.' . self::WORKER, $lines[0]);
         self::assertStringStartsWith('line 1 is no JSON: ', $lines[1]);
         self::assertSame('line 3 proposalId is missing or is not text', $lines[2]);
         self::assertSame('line 4 is not a JSON object', $lines[3]);
         self::assertSame('line 5 source is not an object with service and recordId', $lines[4]);
         self::assertSame('line 6 title is not text', $lines[5]);
         self::assertSame('… and 1 more refused', $lines[6]);
-        self::assertSame('Intake: 1 in: 1 kept', $lines[7]);
+        self::assertCount(7, $lines);
     }
 
     /** @return iterable<string, array{object, string}> */
@@ -171,35 +167,16 @@ final class ProposeCommandTest extends TestCase
         $outcome = self::propose($this->file, false, [
             ProposeMemory::class => StandIn::giving($refusal),
             GetProposal::class => StandIn::giving(new NotFound('proposal', 'p-1')),
-            ProcessCandidates::class => StandIn::giving(new IntakeRun()),
         ]);
 
         self::assertSame(Outcome::FAILURE, $outcome->code);
         self::assertSame([[
-            'Proposed 0, already there 0, refused 1.',
+            'Proposed 0, already there 0, refused 1.' . self::WORKER,
             $told,
-            'Intake: nothing waiting',
         ]], self::texts($outcome));
     }
 
-    public function testACandidateThatFailedFailsTheCommand(): void
-    {
-        file_put_contents($this->file, self::ACTIVITY . "\n");
-
-        $outcome = self::propose($this->file, false, [
-            ProposeMemory::class => StandIn::giving(self::receipt()),
-            GetProposal::class => StandIn::giving(new NotFound('proposal', 'p-1')),
-            ProcessCandidates::class => StandIn::giving(new IntakeRun(1, ['failed' => 1], 'The memory is wrong')),
-        ]);
-
-        self::assertSame(Outcome::FAILURE, $outcome->code);
-        self::assertSame([[
-            'Proposed 1, already there 0, refused 0.',
-            'Intake: 1 in: 1 failed; the first: The memory is wrong',
-        ]], self::texts($outcome));
-    }
-
-    public function testADryRunOnlyClassifiesAndRunsNeitherTheProposalNorTheIntake(): void
+    public function testADryRunOnlyClassifiesAndProposesNothing(): void
     {
         file_put_contents($this->file, self::ACTIVITY . "\n" . str_replace('p-1', 'p-2', self::ACTIVITY) . "\n");
         $dry = StandIn::giving(Decision::hold('no rule', [Decision::keep(['k'])]));
@@ -207,7 +184,6 @@ final class ProposeCommandTest extends TestCase
         $outcome = self::propose($this->file, true, [
             DryRunProposal::class => $dry,
             ProposeMemory::class => StandIn::giving(null),
-            ProcessCandidates::class => StandIn::giving(null),
         ]);
 
         self::assertSame(Outcome::SUCCESS, $outcome->code);
@@ -271,7 +247,6 @@ final class ProposeCommandTest extends TestCase
         self::propose($this->file, false, [
             ProposeMemory::class => StandIn::giving(self::receipt()),
             GetProposal::class => $get,
-            ProcessCandidates::class => StandIn::giving(new IntakeRun()),
         ]);
 
         self::assertEquals(new WhichProposal('p-1'), $get->received());

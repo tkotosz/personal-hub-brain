@@ -318,10 +318,11 @@ with the action.
 ## Intake commands
 
 - `brain:intake`: the intake decides every waiting proposal, oldest first, and carries the decisions
-  out. It says what it did (`12 in: 10 kept, 2 held`). A proposal that failed makes the command fail;
+  out. For when the worker was stopped: never run it beside a running worker (two intakes would
+  take the same proposal). It says what it did (`12 in: 10 kept, 2 held`). A proposal that failed makes the command fail;
   the others still go on.
-- `brain:propose <file> [--dry-run]`: proposes every record of a file, then runs the intake, so the
-  command ends with everything decided. The file has one JSON object a line, each a
+- `brain:propose <file> [--dry-run]`: proposes every record of a file; the worker decides them, as
+  it decides every proposal. The file has one JSON object a line, each a
   `ProposeBrainMemoryInput` as GraphQL takes it (enum values by name, `"change": "OBSERVED"`,
   `"kind": "ACTIVITY"`, the source as `"source": {"service", "recordId"}`). A line already proposed
   with the same contents is already there, so the same file again proposes nothing new. A line that
