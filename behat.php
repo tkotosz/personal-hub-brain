@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Tests\Application\AddAliasContext;
+use App\Tests\Application\AddFilterRuleContext;
 use App\Tests\Application\AddNoteContext;
 use App\Tests\Application\AddReferenceContext;
 use App\Tests\Application\AnnouncementsContext;
@@ -12,10 +13,13 @@ use App\Tests\Application\ChangeMemoryContext;
 use App\Tests\Application\ChangeNoteContext;
 use App\Tests\Application\CreateMemoryContext;
 use App\Tests\Application\DeleteMemoryContext;
+use App\Tests\Application\FilterRulesContext;
 use App\Tests\Application\GetMemoryContext;
+use App\Tests\Application\ImportFilterRulesContext;
 use App\Tests\Application\ImportMemoriesContext;
 use App\Tests\Application\IntakeContext;
 use App\Tests\Application\LinkMemoriesContext;
+use App\Tests\Application\ListFilterRulesContext;
 use App\Tests\Application\MarkReferenceContext;
 use App\Tests\Application\MemoriesContext;
 use App\Tests\Application\MergeMemoriesContext;
@@ -25,6 +29,7 @@ use App\Tests\Application\ProposeMemoryContext;
 use App\Tests\Application\RecentActionsContext;
 use App\Tests\Application\RefusalsContext;
 use App\Tests\Application\RemoveAliasContext;
+use App\Tests\Application\RemoveFilterRuleContext;
 use App\Tests\Application\RemoveNoteContext;
 use App\Tests\Application\RemoveReferenceContext;
 use App\Tests\Application\ResendSearchDocumentsContext;
@@ -82,6 +87,11 @@ return new Config()->withProfile(
             ProposeMemoryContext::class,
             ProcessCandidatesContext::class,
             ProcessProposalContext::class,
+            FilterRulesContext::class,
+            AddFilterRuleContext::class,
+            ListFilterRulesContext::class,
+            RemoveFilterRuleContext::class,
+            ImportFilterRulesContext::class,
         ),
     ),
 );

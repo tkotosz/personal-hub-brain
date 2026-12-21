@@ -224,6 +224,8 @@ final class Announcements
                 self::ref($row['mind'] ?? null, $row['from_id'] ?? null),
                 self::ref($row['to_mind'] ?? null, $row['to_id'] ?? null),
             ],
+            // the owner's filter rules are no memory's: they announce nothing
+            Table::FilterRules => [],
         };
     }
 

@@ -12,4 +12,5 @@ enum Table: string
     case References = 'memory_references';
     case Aliases = 'memory_aliases';
     case Links = 'memory_links';
+    case FilterRules = 'filter_rules';
 }

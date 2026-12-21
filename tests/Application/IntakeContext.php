@@ -7,7 +7,11 @@ namespace App\Tests\Application;
 use App\Application\Intake\IntakeRun;
 use App\Application\ProposeMemory\Data\MemoryProposal;
 use App\Application\ProposeMemory\ProposeMemory;
+use App\Application\Shared\Data\By;
+use App\Application\Shared\Recorder;
+use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\ChangeLog\RecordedAction;
+use App\Domain\ChangeLog\RowChange;
 use App\Domain\ChangeLog\Table;
 use App\Domain\Intake\Candidate;
 use App\Domain\Intake\CandidateMessage;
@@ -19,12 +23,12 @@ use App\Domain\Intake\SenderPattern;
 use App\Domain\Memory\Id;
 use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\Kind;
+use App\Domain\Memory\Maker;
 use App\Domain\Memory\Memory;
 use App\Domain\Memory\MemoryStore;
 use App\Domain\Memory\Mind;
 use App\Domain\Memory\Reference;
 use App\Infrastructure\Memory\InMemoryCandidates;
-use App\Infrastructure\Memory\InMemoryFilterRules;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
 use App\Tests\Support\SettableClock;
 use Behat\Behat\Context\Context;
@@ -49,7 +53,7 @@ final class IntakeContext implements Context
         private readonly Pipelines $pipelines,
         private readonly LastResult $lastResult,
         private readonly InMemoryCandidates $candidates,
-        private readonly InMemoryFilterRules $filterRules,
+        private readonly Recorder $recorder,
         private readonly MemoryStore $store,
         private readonly InMemoryMemoryStore $memories,
         private readonly SettableClock $clock,
@@ -199,6 +203,15 @@ final class IntakeContext implements Context
         string $subject,
     ): void {
         $this->rule('mail', Kind::Mail, $sender, $subject, true, $reason);
+    }
+
+    #[Given('the owner has the rule :reason to forget mail from :sender with :subject in the subject')]
+    public function theOwnerHasARuleToForgetMailWithASubject(
+        string $reason,
+        string $sender,
+        string $subject,
+    ): void {
+        $this->rule('mail', Kind::Mail, $sender, $subject, false, $reason);
     }
 
     #[Given('the owner has the rule :reason to keep mail with :subject in the subject')]
@@ -407,7 +420,14 @@ final class IntakeContext implements Context
         Assert::false($pattern instanceof InvalidValue, "{$sender} is no sender pattern");
         $id = Id::from(sprintf('00000000-0000-7000-9000-%012d', ++$this->rules));
         Assert::isInstanceOf($id, Id::class);
-        $this->filterRules->add(new FilterRule($id, $service, $kind, $pattern, $subject, $keep, $reason));
+        $now = $this->clock->now();
+        $rule = new FilterRule($id, $service, $kind, $pattern, $subject, $keep, $reason, Maker::Owner, $now);
+        $recorded = $this->recorder->record(
+            new By(Maker::System),
+            'set up the filter rule',
+            [RowChange::add(Table::FilterRules, $rule->toRow())],
+        );
+        Assert::false($recorded instanceof ChangedMeanwhile, 'Setting up the rule failed');
     }
 
     private function candidate(string $proposalId): Candidate

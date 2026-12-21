@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Presentation\Cli;
 
 use App\Presentation\Cli\Import\ImportCommand;
+use App\Presentation\Cli\ImportFilterRules\ImportFilterRulesCommand;
 use App\Presentation\Cli\Intake\IntakeCommand;
 use App\Presentation\Cli\Migrate\MigrateCommand;
 use App\Presentation\Cli\Worker\WorkerCommand;
@@ -20,6 +21,7 @@ final readonly class Cli implements Commands
             WorkerCommand::class,
             ImportCommand::class,
             IntakeCommand::class,
+            ImportFilterRulesCommand::class,
         ];
     }
 }

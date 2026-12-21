@@ -21,6 +21,7 @@ use App\Application\RestoreMemory\Error\NotDeleted;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
 use App\Application\Shared\Error\ReferenceTaken;
+use App\Application\Shared\Error\RuleExists;
 use App\Application\UndoAction\Error\AlreadyUndone;
 use App\Application\UndoAction\Error\UndoBlocked;
 use App\Application\UnmergeMemories\Error\MergeTakenBack;
@@ -54,7 +55,7 @@ final class UserErrors
         InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|ReferenceTaken|LeadingReference|LinkToItself
         |AlreadyLinked|FieldLocked|AlreadyDeleted|NotDeleted|MergedAway|AlreadyUndone|UndoBlocked
         |SameMemory|DifferentKinds|DifferentMinds|BothLed|KeepTheLed|NotAMerge|MergeTakenBack
-        |ProposalIdTaken|ChangedMeanwhile $error,
+        |ProposalIdTaken|RuleExists|ChangedMeanwhile $error,
     ): array {
         return [match (true) {
             $error instanceof InvalidValue => [
@@ -181,6 +182,12 @@ final class UserErrors
                 'path' => ['input', 'proposalId'],
                 'code' => 'PROPOSAL_ID_TAKEN',
                 'message' => "The proposal id \"{$error->proposalId}\" was already used with other contents.",
+            ],
+            $error instanceof RuleExists => [
+                'path' => null,
+                'code' => 'FILTER_RULE_EXISTS',
+                'message' => "A filter rule for the same service, kind, sender and subject exists already:"
+                    . " {$error->existing->id->asString()} ({$error->existing->describe()}).",
             ],
             $error instanceof ChangedMeanwhile => [
                 'path' => null,

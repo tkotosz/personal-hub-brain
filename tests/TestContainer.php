@@ -49,7 +49,7 @@ final class TestContainer
     {
         $memories = new InMemoryMemoryStore();
         $candidates = new InMemoryCandidates();
-        $rules = new InMemoryFilterRules([]);
+        $rules = new InMemoryFilterRules($memories);
         $clock = new SettableClock();
 
         return Kernel::boot(dirname(__DIR__), [

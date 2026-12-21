@@ -350,3 +350,39 @@ query BrainProposal($proposalId: String!)
     arrivedAt decidedAt error
   }
 }
+
+query BrainFilterRules($service: String)
+@mcpTool(name: "brain_filter_rules", description: "Lists the owner's filter rules, newest first (of one service when given): what a service's proposals of a kind become when no memory holds their record yet, kept or forgotten, with the reason shown with every decision. For mail a rule narrows by sender (an address, or @host for every address at that host and below it) and a part of the subject; the narrowest rule that applies decides, of equally narrow ones the oldest.") {
+  brainFilterRules(service: $service) {
+    id service kind sender subject keep reason madeBy madeAt
+  }
+}
+
+mutation BrainAddFilterRule(
+  $service: String!,
+  $kind: BrainKind!,
+  $keep: Boolean!,
+  $reason: String!,
+  $sender: String,
+  $subject: String
+)
+@mcpTool(name: "brain_add_filter_rule", description: "Adds a filter rule: proposals of this hub service (lowercase letters, digits, -; mail comes from `mail`) and kind are kept (keep true) or forgotten (keep false) when no memory holds their record yet. For mail give a sender (an address, or a host with or without @: kh.hu covers its subdomains too) and/or a subject part (any case); a mail rule needs at least one. reason is shown with every decision the rule makes: not empty, at most 200 characters. One rule per service, kind, sender and subject: an equal one is refused (FILTER_RULE_EXISTS). One action to undo it by (brain_undo_action); the held proposals the rule now decides are settled at once (settled counts them).") {
+  addBrainFilterRule(input: {
+    service: $service, kind: $kind, sender: $sender, subject: $subject, keep: $keep, reason: $reason
+  }) {
+    rule { id service kind sender subject keep reason madeBy madeAt }
+    actionId
+    settled
+    userErrors { path code message }
+  }
+}
+
+mutation BrainRemoveFilterRule($id: ID!)
+@mcpTool(name: "brain_remove_filter_rule", description: "Removes a filter rule by its id (from brain_filter_rules). Undoable (brain_undo_action with the actionId); what the rule decided before stays decided, and held proposals are not touched (settled is 0).") {
+  removeBrainFilterRule(input: { id: $id }) {
+    rule { id service kind sender subject keep reason madeBy madeAt }
+    actionId
+    settled
+    userErrors { path code message }
+  }
+}

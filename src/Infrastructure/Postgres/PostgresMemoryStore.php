@@ -482,6 +482,11 @@ final readonly class PostgresMemoryStore implements MemoryStore
         if ($type === 'json') {
             return self::json(is_array($value) ? $value : []);
         }
+        if ($type === 'boolean') {
+            return is_bool($value)
+                ? ($value ? 'true' : 'false')
+                : throw new RuntimeException('A boolean value that is not true or false');
+        }
 
         return is_string($value) ? $value : throw new RuntimeException("A {$type} value that is not text");
     }

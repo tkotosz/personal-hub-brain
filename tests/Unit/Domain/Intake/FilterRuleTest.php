@@ -12,6 +12,7 @@ use App\Domain\Intake\SenderPattern;
 use App\Domain\Memory\Id;
 use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\Kind;
+use App\Domain\Memory\Maker;
 use App\Domain\Memory\Mind;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -90,7 +91,9 @@ final class FilterRuleTest extends TestCase
             throw new LogicException('Bad test data');
         }
 
-        return new FilterRule($id, $service, $kind, $pattern, $subject, true, 'a reason');
+        $at = new DateTimeImmutable('2026-12-20T10:00:00Z');
+
+        return new FilterRule($id, $service, $kind, $pattern, $subject, true, 'a reason', Maker::Owner, $at);
     }
 
     /** @param array<string, mixed> $smallCopy */

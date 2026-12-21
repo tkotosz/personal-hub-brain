@@ -13,10 +13,10 @@ use App\Domain\Intake\Candidates;
 use App\Domain\Intake\FilterRules;
 use App\Domain\Memory\MemoryStore;
 use App\Infrastructure\Events\CorrelationIdExtension;
-use App\Infrastructure\Memory\InMemoryFilterRules;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresActionHistory;
 use App\Infrastructure\Postgres\PostgresCandidates;
+use App\Infrastructure\Postgres\PostgresFilterRules;
 use App\Infrastructure\Postgres\PostgresMemorySearch;
 use App\Infrastructure\Postgres\PostgresMemoryStore;
 use App\Infrastructure\Postgres\PostgresMemoryViews;
@@ -77,8 +77,8 @@ return [
     // what hub services propose, waiting for the intake
     Candidates::class => PostgresCandidates::class,
     ClockInterface::class => SystemClock::class,
-    // the owner's filter rules: none for now (their store comes with the API for them)
-    FilterRules::class => static fn (): FilterRules => new InMemoryFilterRules([]),
+    // the owner's filter rules, in the change log's tables
+    FilterRules::class => PostgresFilterRules::class,
     // the intake's classifiers, in the order they decide: the first that decides wins
     Classifiers::class => static fn (Container $c): Classifiers => new Classifiers([
         $c->get(KnownReference::class),

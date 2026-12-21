@@ -21,7 +21,7 @@ use RuntimeException;
  */
 final readonly class PostgresRows
 {
-    /** Each table's columns and what they hold: text, uuid, moment, json or shape. */
+    /** Each table's columns and what they hold: text, uuid, moment, json, boolean or shape. */
     public const array COLUMNS = [
         'memories' => [
             'mind' => 'text', 'id' => 'uuid', 'kind' => 'text', 'title' => 'text', 'why' => 'text',
@@ -45,6 +45,11 @@ final readonly class PostgresRows
         'memory_links' => [
             'mind' => 'text', 'id' => 'uuid', 'from_id' => 'uuid', 'to_mind' => 'text', 'to_id' => 'uuid',
             'type' => 'text', 'status' => 'text', 'made_by' => 'text', 'made_at' => 'moment',
+        ],
+        'filter_rules' => [
+            'mind' => 'text', 'id' => 'uuid', 'service' => 'text', 'kind' => 'text', 'sender' => 'text',
+            'subject' => 'text', 'keep' => 'boolean', 'reason' => 'text', 'made_by' => 'text',
+            'made_at' => 'moment',
         ],
     ];
 
@@ -71,6 +76,7 @@ final readonly class PostgresRows
             $read[] = match ($type) {
                 'shape' => "ST_AsGeoJSON({$column}, 7) AS {$column}",
                 'moment' => "to_char({$column} AT TIME ZONE 'UTC', '" . self::MOMENT . "') AS {$column}",
+                'boolean' => "CASE WHEN {$column} THEN 'true' ELSE 'false' END AS {$column}",
                 default => $column,
             };
         }
@@ -85,6 +91,7 @@ final readonly class PostgresRows
                     $value === null => null,
                     $type === 'json' => Json::object(self::decoded($value)),
                     $type === 'shape' => self::made(Shape::from($value, $column))->asGeoJson(),
+                    $type === 'boolean' => $value === 'true',
                     default => $value,
                 };
             }

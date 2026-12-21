@@ -25,6 +25,9 @@ final readonly class Intake
     /** How long a forgotten mail keeps its subject, sender and text. */
     public const int MAIL_KEPT_DAYS = 30;
 
+    /** How many held candidates a new rule is tried on at most. */
+    public const int MOST_HELD = 1000;
+
     public function __construct(
         private Candidates $candidates,
         private Classifiers $classifiers,
@@ -58,6 +61,26 @@ final readonly class Intake
         $this->supersedeHeldOf($candidate);
 
         return $this->carryOut($candidate, $this->classifiers->decide($candidate));
+    }
+
+    /**
+     * The held candidates of a service, at most that many, classified again (a rule added since
+     * may decide them): those now decided otherwise than held are carried out and counted; the
+     * rest stay held as they are.
+     *
+     * @throws RuntimeException a store is down
+     */
+    public function settleHeld(string $service, int $most): IntakeRun
+    {
+        $run = new IntakeRun();
+        foreach ($this->candidates->inState(CandidateState::Held, $service, $most) as $candidate) {
+            $decision = $this->classifiers->decide($candidate);
+            if ($decision->outcome !== Outcome::Hold) {
+                $run = $run->counted($this->carryOut($candidate, $decision));
+            }
+        }
+
+        return $run;
     }
 
     /**
