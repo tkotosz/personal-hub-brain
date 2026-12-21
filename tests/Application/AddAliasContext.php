@@ -26,7 +26,6 @@ final class AddAliasContext implements Context
         private readonly Named $named,
         private readonly MemoryStore $store,
         private readonly LastResult $lastResult,
-        private readonly Kept $kept,
     ) {
     }
 
@@ -43,12 +42,6 @@ final class AddAliasContext implements Context
     public function isAlsoCalled(string $title, string $alias): void
     {
         Assert::inArray($alias, $this->aliases($title));
-    }
-
-    #[Then(':title is called :name')]
-    public function isCalled(string $title, string $name): void
-    {
-        Assert::same($this->kept->memory($title)->title, $name);
     }
 
     #[Then(':title is no longer called :alias')]

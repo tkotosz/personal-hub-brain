@@ -10,6 +10,8 @@ use App\Application\AddNote\AddNote;
 use App\Application\AddNote\Data\NoteToAdd;
 use App\Application\CreateMemory\CreateMemory;
 use App\Application\CreateMemory\Data\NewMemory;
+use App\Application\DeleteMemory\Data\MemoryToDelete;
+use App\Application\DeleteMemory\DeleteMemory;
 use App\Application\LinkMemories\Data\LinkToMake;
 use App\Application\LinkMemories\LinkMemories;
 use App\Application\Shared\Data\By;
@@ -35,8 +37,8 @@ use Webmozart\Assert\Assert;
  * Memories a scenario starts with, named by their titles, and what any scenario checks about a
  * memory. Memories are made through CreateMemory, as the owner (or Claude, in its own mind).
  *
- * The references and deletions a scenario starts with are recorded as rows here, as the owner,
- * until the use case that makes each is ported (AddReference, DeleteMemory): the task porting one
+ * The references and merges a scenario starts with are recorded as rows here, as the owner,
+ * until the use case that makes each is ported (AddReference, MergeMemories): the task porting one
  * switches its `Given` to run it.
  */
 final class MemoriesContext implements Context
@@ -122,13 +124,28 @@ final class MemoriesContext implements Context
     #[Given(':title has been deleted')]
     public function hasBeenDeleted(string $title): void
     {
-        $memory = $this->kept->memory($title);
+        $this->done(fn (): mixed => $this->pipelines->run(
+            DeleteMemory::class,
+            new MemoryToDelete(new By(Maker::Owner), $this->named->ref($title)),
+        ));
+    }
+
+    /** Recorded as rows, as a merge leaves them (its `merged_into` link, the memory deleted), until W7 ports merging. */
+    #[Given(':from has been merged into :to')]
+    public function hasBeenMergedInto(string $from, string $to): void
+    {
+        $memory = $this->kept->memory($from);
         $before = $memory->toRow();
-        $this->setUp([RowChange::update(
-            Table::Memories,
-            $before,
-            [...$before, 'deleted_at' => Moment::write($this->clock->now())],
-        )]);
+        $now = Moment::write($this->clock->now());
+        $into = $this->named->memory($to);
+        $this->setUp([
+            RowChange::add(Table::Links, TestRows::link($this->store->nextId(), $memory->ref, $into, [
+                'type' => 'merged_into',
+                'made_by' => 'owner',
+                'made_at' => $now,
+            ])),
+            RowChange::update(Table::Memories, $before, [...$before, 'deleted_at' => $now]),
+        ]);
     }
 
     #[Given(':title has the note :text')]
@@ -169,6 +186,12 @@ final class MemoriesContext implements Context
             LinkMemories::class,
             new LinkToMake(new By(Maker::Owner), $this->named->ref($from), $this->named->ref($to), $type),
         )));
+    }
+
+    #[Then(':title is called :name')]
+    public function isCalled(string $title, string $name): void
+    {
+        Assert::same($this->kept->memory($title)->title, $name);
     }
 
     #[Then('there is a :kind called :title in the owner\'s mind, made by the owner')]

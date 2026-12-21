@@ -215,6 +215,42 @@ input CreateBrainMemoryInput {
   reason: String
 }
 
+input ChangeBrainMemoryInput {
+  "The memory to change: `owner/<uuid>`, not deleted."
+  memoryId: ID!
+  "A field left out stays as it is; given as null it is emptied where it may be empty."
+  title: String
+  why: String
+  appliesWhen: String
+  origin: String
+  originMemoryId: ID
+  evidence: String
+  happenedFrom: String
+  happenedTo: String
+  happenedInId: ID
+  happenedShape: JSON
+  recordedInId: ID
+  recordedShape: JSON
+  "Replaces the memory's properties as a whole."
+  properties: JSON
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
+input DeleteBrainMemoryInput {
+  memoryId: ID!
+  context: String
+  reason: String
+}
+
+input RestoreBrainMemoryInput {
+  memoryId: ID!
+  context: String
+  reason: String
+}
+
 input AddBrainNoteInput {
   "The memory the note is about: `owner/<uuid>`, not deleted."
   memoryId: ID!
@@ -297,6 +333,16 @@ type Query {
 type Mutation {
   "Makes a memory: one action of whoever asks, to undo it by."
   createBrainMemory(input: CreateBrainMemoryInput!): BrainMemoryPayload!
+  """
+  Changes fields of a memory, as one action to undo it by. A field left out stays; given as null it
+  is emptied. A field the memory's leading service fills (an activity's title, time and place) is
+  refused. The kind never changes.
+  """
+  changeBrainMemory(input: ChangeBrainMemoryInput!): BrainMemoryPayload!
+  "Deletes a memory: it is kept, with everything it had, and can be restored."
+  deleteBrainMemory(input: DeleteBrainMemoryInput!): BrainMemoryPayload!
+  "Brings a deleted memory back with everything it had; one merged into another is unmerged instead."
+  restoreBrainMemory(input: RestoreBrainMemoryInput!): BrainMemoryPayload!
   "Adds a note to a memory: one action of whoever asks, to undo it by. The payload gives the memory."
   addBrainNote(input: AddBrainNoteInput!): BrainMemoryPayload!
   "Rewrites a note: who wrote it and when stay. The payload gives the memory it belongs to."

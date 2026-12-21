@@ -173,6 +173,44 @@ final class ApplicationTest extends TestCase
         ]]]]], $fromBike);
     }
 
+    public function testAMemoryChangedDeletedAndRestoredIsReadBackEachTime(): void
+    {
+        $kernel = TestContainer::kernel();
+        $made = self::graphql($kernel, 'mutation { createBrainMemory(input: {kind: TOPIC, title: "The bike",'
+            . ' origin: "owned it", why: "it matters"}) { memory { id } } }');
+        $id = self::dataAt($made, 'createBrainMemory', 'memory', 'id');
+        self::assertIsString($id);
+        $read = 'query($id: ID!) { brainMemory(id: $id) { title why deletedAt } }';
+
+        $changed = self::graphql(
+            $kernel,
+            'mutation($input: ChangeBrainMemoryInput!) { changeBrainMemory(input: $input) { actionId } }',
+            ['input' => ['memoryId' => $id, 'title' => 'The road bike', 'why' => null]],
+        );
+        self::assertIsString(self::dataAt($changed, 'changeBrainMemory', 'actionId'));
+        self::assertSame(
+            ['title' => 'The road bike', 'why' => null, 'deletedAt' => null],
+            self::dataAt(self::graphql($kernel, $read, ['id' => $id]), 'brainMemory'),
+        );
+
+        self::graphql(
+            $kernel,
+            'mutation($input: DeleteBrainMemoryInput!) { deleteBrainMemory(input: $input) { actionId } }',
+            ['input' => ['memoryId' => $id]],
+        );
+        self::assertIsString(self::dataAt(self::graphql($kernel, $read, ['id' => $id]), 'brainMemory', 'deletedAt'));
+
+        self::graphql(
+            $kernel,
+            'mutation($input: RestoreBrainMemoryInput!) { restoreBrainMemory(input: $input) { actionId } }',
+            ['input' => ['memoryId' => $id]],
+        );
+        self::assertSame(
+            ['title' => 'The road bike', 'why' => null, 'deletedAt' => null],
+            self::dataAt(self::graphql($kernel, $read, ['id' => $id]), 'brainMemory'),
+        );
+    }
+
     /**
      * @param array<mixed> $json
      * @param list<string> $path
@@ -204,5 +242,31 @@ final class ApplicationTest extends TestCase
         self::assertIsString($id);
 
         return $id;
+    }
+
+    /**
+     * @param array<string, mixed> $variables
+     * @return array<mixed>
+     */
+    private static function graphql(Kernel $kernel, string $query, array $variables = []): array
+    {
+        $json = Responses::json($kernel->handle(Requests::json(
+            '/graphql/admin',
+            ['query' => $query, 'variables' => $variables],
+        )));
+        self::assertIsArray($json);
+
+        return $json;
+    }
+
+    /** What is at this path under the answer's `data`. */
+    private static function dataAt(mixed $answer, string ...$path): mixed
+    {
+        $value = is_array($answer) ? $answer['data'] ?? null : null;
+        foreach ($path as $key) {
+            $value = is_array($value) ? $value[$key] ?? null : null;
+        }
+
+        return $value;
     }
 }

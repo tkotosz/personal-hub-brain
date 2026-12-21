@@ -24,6 +24,17 @@ final class Arguments
     }
 
     /**
+     * Whether the argument was given at all, null or not: a field left out stays as it is, a field
+     * given as null is emptied.
+     *
+     * @param array<string, mixed> $args
+     */
+    public static function has(array $args, string $name): bool
+    {
+        return array_key_exists($name, $args);
+    }
+
+    /**
      * An input object, by its name (`input`); empty when it is not given.
      *
      * @param array<string, mixed> $args
