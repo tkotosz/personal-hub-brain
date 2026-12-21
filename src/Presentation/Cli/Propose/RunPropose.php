@@ -7,9 +7,6 @@ namespace App\Presentation\Cli\Propose;
 use App\Application\DryRunProposal\DryRunProposal;
 use App\Application\GetProposal\Data\WhichProposal;
 use App\Application\GetProposal\GetProposal;
-use App\Application\Intake\IntakeRun;
-use App\Application\ProcessCandidates\Data\CandidatesToProcess;
-use App\Application\ProcessCandidates\ProcessCandidates;
 use App\Application\ProposeMemory\Data\MemoryProposal;
 use App\Application\ProposeMemory\Error\ProposalIdTaken;
 use App\Application\ProposeMemory\ProposeMemory;
@@ -24,8 +21,9 @@ use Turnout\Pipelines;
 
 /**
  * The file's proposals each proposed (a line already proposed with the same contents is already
- * there), then the intake decides what waits, so the command ends with everything decided. A
- * dry run classifies every line and writes nothing. A refused line is told with its number and
+ * there); the brain's worker decides them, as it decides every proposal (one intake at a time:
+ * the command never runs the intake beside it). A dry run classifies every line and writes
+ * nothing. A refused line is told with its number and
  * does not stop the others; the command then fails.
  */
 final readonly class RunPropose
@@ -65,15 +63,12 @@ final readonly class RunPropose
             }
         }
         if ($input->dryRun) {
-            return self::told($refused, [self::dryRun(count($lines), $would)], false);
+            return self::told($refused, [self::dryRun(count($lines), $would)]);
         }
-        [$failed, $intake] = $this->intake();
-
         return self::told(
             $refused,
-            ["Proposed {$proposed}, already there {$already}, refused " . count($refused) . '.'],
-            $failed,
-            $intake,
+            ["Proposed {$proposed}, already there {$already}, refused " . count($refused) . '.'
+                . ' The worker decides them: read each with brainProposal, or the review pile.'],
         );
     }
 
@@ -111,19 +106,6 @@ final readonly class RunPropose
         };
     }
 
-    /** @return array{bool, string} whether a candidate failed, and the intake's summary */
-    private function intake(): array
-    {
-        $run = $this->pipelines->run(ProcessCandidates::class, new CandidatesToProcess());
-        if (!$run instanceof IntakeRun) {
-            throw new RuntimeException('The intake could not run', 0, $run->exception);
-        }
-
-        return $run->failed() === 0
-            ? [false, "Intake: {$run->summary()}"]
-            : [true, "Intake: {$run->summary()}; the first: {$run->firstError}"];
-    }
-
     /** @param array<string, int> $would the lines by the outcome they would end in */
     private static function dryRun(int $lines, array $would): string
     {
@@ -145,13 +127,12 @@ final readonly class RunPropose
      * @param list<string> $refused
      * @param list<string> $counts
      */
-    private static function told(array $refused, array $counts, bool $failed, ?string $intake = null): Outcome
+    private static function told(array $refused, array $counts): Outcome
     {
         $told = array_slice($refused, 0, self::TOLD);
         $more = count($refused) - count($told);
-        $lines = [...$counts, ...$told, ...($more > 0 ? ["… and {$more} more refused"] : []),
-            ...($intake === null ? [] : [$intake])];
+        $lines = [...$counts, ...$told, ...($more > 0 ? ["… and {$more} more refused"] : [])];
 
-        return $refused === [] && !$failed ? Outcome::success(...$lines) : Outcome::failure(...$lines);
+        return $refused === [] ? Outcome::success(...$lines) : Outcome::failure(...$lines);
     }
 }
