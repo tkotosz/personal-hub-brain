@@ -13,6 +13,7 @@ use App\Tests\Application\ChangeNoteContext;
 use App\Tests\Application\CreateMemoryContext;
 use App\Tests\Application\DeleteMemoryContext;
 use App\Tests\Application\GetMemoryContext;
+use App\Tests\Application\ImportMemoriesContext;
 use App\Tests\Application\LinkMemoriesContext;
 use App\Tests\Application\MarkReferenceContext;
 use App\Tests\Application\MemoriesContext;
@@ -72,6 +73,7 @@ return new Config()->withProfile(
             UnmergeMemoriesContext::class,
             AnnouncementsContext::class,
             ResendSearchDocumentsContext::class,
+            ImportMemoriesContext::class,
         ),
     ),
 );

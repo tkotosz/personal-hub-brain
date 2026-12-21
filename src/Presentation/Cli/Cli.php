@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Presentation\Cli;
 
+use App\Presentation\Cli\Import\ImportCommand;
 use App\Presentation\Cli\Migrate\MigrateCommand;
 use App\Presentation\Cli\Worker\WorkerCommand;
 use Turnout\Console\Commands;
@@ -16,6 +17,7 @@ final readonly class Cli implements Commands
         return [
             MigrateCommand::class,
             WorkerCommand::class,
+            ImportCommand::class,
         ];
     }
 }
