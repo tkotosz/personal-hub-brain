@@ -8,10 +8,12 @@ use App\Tests\Application\ChangeLogContext;
 use App\Tests\Application\ChangeNoteContext;
 use App\Tests\Application\CreateMemoryContext;
 use App\Tests\Application\GetMemoryContext;
+use App\Tests\Application\LinkMemoriesContext;
 use App\Tests\Application\MemoriesContext;
 use App\Tests\Application\RefusalsContext;
 use App\Tests\Application\RemoveAliasContext;
 use App\Tests\Application\RemoveNoteContext;
+use App\Tests\Application\UnlinkMemoriesContext;
 use App\Tests\TestContainer;
 use Behat\Config\Config;
 use Behat\Config\Profile;
@@ -40,6 +42,8 @@ return new Config()->withProfile(
             RemoveNoteContext::class,
             AddAliasContext::class,
             RemoveAliasContext::class,
+            LinkMemoriesContext::class,
+            UnlinkMemoriesContext::class,
         ),
     ),
 );

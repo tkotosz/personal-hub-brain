@@ -266,6 +266,29 @@ input RemoveBrainAliasInput {
   reason: String
 }
 
+input LinkBrainMemoriesInput {
+  "The memory the link goes from: `owner/<uuid>` or `claude/<uuid>`, not deleted. The link is kept in its mind."
+  fromId: ID!
+  "The memory it goes to, in either mind, not deleted, not the same memory."
+  toId: ID!
+  "A link of one type is made once each way round; related says the same both ways, so it is made once."
+  type: BrainLinkType!
+  status: BrainLinkStatus = CONFIRMED
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
+input UnlinkBrainMemoriesInput {
+  "The link to remove, as a memory's `links` give it: `owner/<uuid>`."
+  linkId: ID!
+  "Where the change is made; kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
+}
+
 type Query {
   "One memory with everything it has, deleted or not; null when there is none."
   brainMemory(id: ID!): BrainMemory
@@ -284,4 +307,11 @@ type Mutation {
   addBrainAlias(input: AddBrainAliasInput!): BrainMemoryPayload!
   "Removes an alias: one action; the payload gives the memory it was on."
   removeBrainAlias(input: RemoveBrainAliasInput!): BrainMemoryPayload!
+  """
+  Links one memory to another, as one action to undo it by. `merged_into` is only made by a merge.
+  The payload's memory is the one the link goes from.
+  """
+  linkBrainMemories(input: LinkBrainMemoriesInput!): BrainMemoryPayload!
+  "Removes a link, as one action to undo it by; both memories stay. The payload's memory is the one it went from."
+  unlinkBrainMemories(input: UnlinkBrainMemoriesInput!): BrainMemoryPayload!
 }

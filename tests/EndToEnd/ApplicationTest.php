@@ -6,6 +6,7 @@ namespace App\Tests\EndToEnd;
 
 use App\Tests\TestContainer;
 use PHPUnit\Framework\TestCase;
+use Turnout\Kernel;
 use Turnout\Testing\Requests;
 use Turnout\Testing\Responses;
 
@@ -130,6 +131,48 @@ final class ApplicationTest extends TestCase
         self::assertSame([['text' => '123.45 m3', 'madeBy' => 'OWNER']], $memory['notes'] ?? null);
     }
 
+    public function testALinkMadeIsReadBackFromBothEnds(): void
+    {
+        $kernel = TestContainer::kernel();
+        $bike = self::makeNote($kernel, 'The bike');
+        $chain = self::makeNote($kernel, 'Chain replaced');
+
+        $linked = Responses::json($kernel->handle(Requests::json('/graphql/admin', [
+            'query' => 'mutation($from: ID!, $to: ID!) { linkBrainMemories(input: {fromId: $from, toId: $to,'
+                . ' type: ABOUT}) { memory { id } actionId userErrors { code } } }',
+            'variables' => ['from' => $chain, 'to' => $bike],
+        ])));
+        self::assertIsArray($linked);
+        self::assertIsArray($linked['data'] ?? null);
+        $payload = $linked['data']['linkBrainMemories'] ?? null;
+        self::assertIsArray($payload);
+        self::assertSame(['id' => $chain], $payload['memory'] ?? null);
+        self::assertSame([], $payload['userErrors'] ?? null);
+
+        $query = 'query($id: ID!) { brainMemory(id: $id) { links { type status outgoing other { id title } } } }';
+        $fromChain = Responses::json($kernel->handle(Requests::json('/graphql/admin', [
+            'query' => $query,
+            'variables' => ['id' => $chain],
+        ])));
+        $fromBike = Responses::json($kernel->handle(Requests::json('/graphql/admin', [
+            'query' => $query,
+            'variables' => ['id' => $bike],
+        ])));
+
+        self::assertSame(['data' => ['brainMemory' => ['links' => [[
+            'type' => 'ABOUT',
+            'status' => 'CONFIRMED',
+            'outgoing' => true,
+            'other' => ['id' => $bike, 'title' => 'The bike'],
+        ]]]]], $fromChain);
+        self::assertSame(['data' => ['brainMemory' => ['links' => [[
+            'type' => 'ABOUT',
+            'status' => 'CONFIRMED',
+            'outgoing' => false,
+            'other' => ['id' => $chain, 'title' => 'Chain replaced'],
+        ]]]]], $fromBike);
+    }
+
     /**
      * @param array<mixed> $json
      * @param list<string> $path
@@ -143,5 +186,23 @@ final class ApplicationTest extends TestCase
         }
 
         return $json;
+    }
+
+    private static function makeNote(Kernel $kernel, string $title): string
+    {
+        $made = Responses::json($kernel->handle(Requests::json('/graphql/admin', [
+            'query' => 'mutation($title: String!) { createBrainMemory(input: {kind: NOTE, title: $title,'
+                . ' origin: "the owner said so"}) { memory { id } } }',
+            'variables' => ['title' => $title],
+        ])));
+        self::assertIsArray($made);
+        self::assertIsArray($made['data'] ?? null);
+        $payload = $made['data']['createBrainMemory'] ?? null;
+        self::assertIsArray($payload);
+        self::assertIsArray($payload['memory'] ?? null);
+        $id = $payload['memory']['id'] ?? null;
+        self::assertIsString($id);
+
+        return $id;
     }
 }

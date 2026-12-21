@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Presentation\Http\GraphQL;
 
 use App\Application\AddAlias\Error\AliasTaken;
+use App\Application\LinkMemories\Error\AlreadyLinked;
+use App\Application\LinkMemories\Error\LinkToItself;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
 use App\Domain\ChangeLog\ChangedMeanwhile;
@@ -30,8 +32,9 @@ final class UserErrors
     }
 
     /** @return list<array{path: list<string>|null, code: string, message: string}> */
-    public static function of(InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|ChangedMeanwhile $error): array
-    {
+    public static function of(
+        InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|LinkToItself|AlreadyLinked|ChangedMeanwhile $error,
+    ): array {
         return [match (true) {
             $error instanceof InvalidValue => [
                 'path' => ['input', self::inputField($error->field)],
@@ -53,6 +56,16 @@ final class UserErrors
                 'path' => ['input', 'alias'],
                 'code' => 'ALIAS_TAKEN',
                 'message' => "The memory is already called \"{$error->alias}\" ({$error->existing->asString()}).",
+            ],
+            $error instanceof LinkToItself => [
+                'path' => null,
+                'code' => 'LINK_TO_ITSELF',
+                'message' => "The memory {$error->memory->asString()} can't be linked to itself.",
+            ],
+            $error instanceof AlreadyLinked => [
+                'path' => null,
+                'code' => 'ALREADY_LINKED',
+                'message' => "The two memories already have this link: {$error->link->asString()}.",
             ],
             $error instanceof ChangedMeanwhile => [
                 'path' => null,
