@@ -9,10 +9,12 @@ use App\Application\ChangeMemory\Error\FieldLocked;
 use App\Application\DeleteMemory\Error\AlreadyDeleted;
 use App\Application\LinkMemories\Error\AlreadyLinked;
 use App\Application\LinkMemories\Error\LinkToItself;
+use App\Application\RemoveReference\Error\LeadingReference;
 use App\Application\RestoreMemory\Error\MergedAway;
 use App\Application\RestoreMemory\Error\NotDeleted;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
+use App\Application\Shared\Error\ReferenceTaken;
 use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\Memory\InvalidValue;
 
@@ -37,8 +39,8 @@ final class UserErrors
 
     /** @return list<array{path: list<string>|null, code: string, message: string}> */
     public static function of(
-        InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|LinkToItself|AlreadyLinked|FieldLocked|AlreadyDeleted
-        |NotDeleted|MergedAway|ChangedMeanwhile $error,
+        InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|ReferenceTaken|LeadingReference|LinkToItself
+        |AlreadyLinked|FieldLocked|AlreadyDeleted|NotDeleted|MergedAway|ChangedMeanwhile $error,
     ): array {
         return [match (true) {
             $error instanceof InvalidValue => [
@@ -61,6 +63,17 @@ final class UserErrors
                 'path' => ['input', 'alias'],
                 'code' => 'ALIAS_TAKEN',
                 'message' => "The memory is already called \"{$error->alias}\" ({$error->existing->asString()}).",
+            ],
+            $error instanceof ReferenceTaken => [
+                'path' => ['input', 'address'],
+                'code' => 'REFERENCE_TAKEN',
+                'message' => "The address {$error->address} is already a reference of the memory"
+                    . " {$error->memory->asString()}: an address belongs to one memory at most.",
+            ],
+            $error instanceof LeadingReference => [
+                'path' => null,
+                'code' => 'LEADING_REFERENCE',
+                'message' => $error->sentence(),
             ],
             $error instanceof LinkToItself => [
                 'path' => null,

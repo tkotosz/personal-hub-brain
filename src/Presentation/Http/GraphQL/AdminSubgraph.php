@@ -6,14 +6,18 @@ namespace App\Presentation\Http\GraphQL;
 
 use App\Presentation\Http\GraphQL\Fields\AddBrainAliasMutation;
 use App\Presentation\Http\GraphQL\Fields\AddBrainNoteMutation;
+use App\Presentation\Http\GraphQL\Fields\AddBrainReferenceMutation;
+use App\Presentation\Http\GraphQL\Fields\AttachBrainFileMutation;
 use App\Presentation\Http\GraphQL\Fields\BrainMemoryQuery;
 use App\Presentation\Http\GraphQL\Fields\ChangeBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\ChangeBrainNoteMutation;
 use App\Presentation\Http\GraphQL\Fields\CreateBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\DeleteBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\LinkBrainMemoriesMutation;
+use App\Presentation\Http\GraphQL\Fields\MarkBrainReferenceMutation;
 use App\Presentation\Http\GraphQL\Fields\RemoveBrainAliasMutation;
 use App\Presentation\Http\GraphQL\Fields\RemoveBrainNoteMutation;
+use App\Presentation\Http\GraphQL\Fields\RemoveBrainReferenceMutation;
 use App\Presentation\Http\GraphQL\Fields\RestoreBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\UnlinkBrainMemoriesMutation;
 use Tkotosz\GraphQLFederation\Subgraph;
@@ -43,6 +47,10 @@ final class AdminSubgraph
         private readonly RemoveBrainAliasMutation $removeBrainAlias,
         private readonly LinkBrainMemoriesMutation $linkBrainMemories,
         private readonly UnlinkBrainMemoriesMutation $unlinkBrainMemories,
+        private readonly AddBrainReferenceMutation $addBrainReference,
+        private readonly RemoveBrainReferenceMutation $removeBrainReference,
+        private readonly MarkBrainReferenceMutation $markBrainReference,
+        private readonly AttachBrainFileMutation $attachBrainFile,
     ) {
     }
 
@@ -72,6 +80,14 @@ final class AdminSubgraph
                     => ($this->linkBrainMemories)($args),
                 'Mutation.unlinkBrainMemories' => fn (mixed $root, array $args): array
                     => ($this->unlinkBrainMemories)($args),
+                'Mutation.addBrainReference' => fn (mixed $root, array $args): array
+                    => ($this->addBrainReference)($args),
+                'Mutation.removeBrainReference' => fn (mixed $root, array $args): array
+                    => ($this->removeBrainReference)($args),
+                'Mutation.markBrainReference' => fn (mixed $root, array $args): array
+                    => ($this->markBrainReference)($args),
+                'Mutation.attachBrainFile' => fn (mixed $root, array $args): array
+                    => ($this->attachBrainFile)($args),
             ],
         );
     }
