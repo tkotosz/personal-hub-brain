@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Architecture;
 
-use App\Application\ListNotes\ReadModel\ListedNotes;
-use App\Application\ListNotes\ReadModel\NotePage;
 use BackedEnum;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -86,9 +84,8 @@ final class Layers
             ->classes(
                 Selector::inNamespace('App\Domain'),
                 Selector::inNamespace('App\Infrastructure'),
-                // the read models they implement, each listed
-                Selector::classname(ListedNotes::class),
-                Selector::classname(NotePage::class),
+                // the read models they implement: a use case's ReadModel namespace
+                Selector::classname('/^App\\\\Application\\\\[^\\\\]+\\\\ReadModel\\\\/', true),
                 // the database, the events it records with a change, the request's correlation id
                 Selector::classname(PDO::class),
                 Selector::classname(PDOException::class),

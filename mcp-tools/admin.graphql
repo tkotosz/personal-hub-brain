@@ -1,19 +1,50 @@
 # The service's tools for Claude (personal-hub contract/mcp-tools.md): one named operation per
 # tool; inputs come from the variables, descriptions from the directive and the schema.
 
-query BrainListNotes($first: Int = 20, $after: String)
-@mcpTool(name: "brain_list_notes", description: "Lists the example's notes, newest first. Page with `after` = the previous page's endCursor.") {
-  brainNotes(first: $first, after: $after) {
-    nodes { id text createdAt acknowledgedAt }
-    pageInfo { hasNextPage endCursor }
-    totalCount
+query BrainGetMemory($id: ID!)
+@mcpTool(name: "brain_get_memory", description: "Reads one memory by its id (`owner/<uuid>` or `claude/<uuid>`) with everything it has: its fields, notes, references, aliases, its links both ways with the memory at each other end, where it happened, and what happened in it. A deleted memory is read too, with deletedAt. null when there is no such memory.") {
+  brainMemory(id: $id) {
+    id mind kind title why appliesWhen origin originMemoryId evidence
+    happenedFrom happenedTo happenedIn { id kind title deleted } happenedShape
+    recordedAt recordedInId recordedShape properties madeBy deletedAt
+    notes { id text madeBy writtenAt }
+    references { id address smallCopy goneAt brokenAt addedAt }
+    aliases { id name }
+    links { id type status outgoing other { id kind title deleted } madeBy madeAt }
+    happenedHere { id kind title happenedFrom }
+    happenedHereCount
   }
 }
 
-mutation BrainCreateNote($text: String!)
-@mcpTool(name: "brain_create_note", description: "Writes a note (1 to 500 characters). userErrors explains a refused text.") {
-  createBrainNote(input: { text: $text }) {
-    note { id text createdAt }
+mutation BrainCreateMemory(
+  $kind: BrainKind!,
+  $title: String!,
+  $origin: String!,
+  $mind: BrainMind = OWNER,
+  $originMemoryId: ID,
+  $evidence: String,
+  $why: String,
+  $appliesWhen: String,
+  $happenedFrom: String,
+  $happenedTo: String,
+  $happenedInId: ID,
+  $happenedShape: JSON,
+  $recordedInId: ID,
+  $recordedShape: JSON,
+  $properties: JSON,
+  $context: String,
+  $reason: String
+)
+@mcpTool(name: "brain_create_memory", description: "Makes a memory of something deliberately (an automation proposing a record does not use this). kind and title say what it is, origin where it came from (\"experienced it\", \"the owner said so\"); mind CLAUDE keeps your own know-how apart from the owner's life. Times are ISO 8601 (a day alone, or with a time and offset); happenedTo left out means one moment. happenedInId / recordedInId / originMemoryId name other memories as `owner/<uuid>`. properties: an activity needs {\"sport\": ...}; a person may have {\"birthday\": \"MM-DD\", \"birth_year\": 1990}. Say where you work in context. Answers the memory and the actionId to undo it by; userErrors explain a refusal.") {
+  createBrainMemory(input: {
+    kind: $kind, title: $title, origin: $origin, mind: $mind, originMemoryId: $originMemoryId,
+    evidence: $evidence, why: $why, appliesWhen: $appliesWhen, happenedFrom: $happenedFrom,
+    happenedTo: $happenedTo, happenedInId: $happenedInId, happenedShape: $happenedShape,
+    recordedInId: $recordedInId, recordedShape: $recordedShape, properties: $properties,
+    context: $context, reason: $reason
+  }) {
+    memory { id mind kind title happenedFrom happenedTo happenedIn { id title } properties }
+    actionId
     userErrors { path code message }
   }
 }

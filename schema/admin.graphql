@@ -3,24 +3,166 @@ extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@
 "Point in time, UTC, ISO 8601 with milliseconds."
 scalar DateTime
 
-"A note: the example of a service made from the brain (replace it with the service's own data)."
+"Any JSON value: a memory's properties, a shape as GeoJSON geometry, a reference's small copy."
+scalar JSON
+
+"One memory space: the owner's life, or Claude's know-how about working with the owner."
+enum BrainMind {
+  OWNER
+  CLAUDE
+}
+
+"What a memory is."
+enum BrainKind {
+  "Something written down."
+  NOTE
+  "A place memories happen in (a country, a restaurant), with an outline or a point."
+  PLACE
+  "A context memories are made in (the server, the phone)."
+  CONTEXT
+  "What memories are about (the bike), linked to."
+  TOPIC
+  "Something the owner did and recorded (a ride, a walk): properties need its sport."
+  ACTIVITY
+  "A message of the owner's mailbox: one memory per message."
+  MAIL
+  "Someone the owner knows: the full name as the title; birthday (MM-DD) and birth_year when known."
+  PERSON
+  "An agreement running over time with an outside party (a loan, a policy); number as the provider writes it."
+  CONTRACT
+  "A company or an authority on the other side of contracts (a bank, an insurer)."
+  ORGANIZATION
+}
+
+"Whose hand made a memory, a note, a link or a change."
+enum BrainMaker {
+  OWNER
+  CLAUDE
+  AUTOMATIONS
+  SYSTEM
+}
+
+"How one memory relates to another."
+enum BrainLinkType {
+  "Connected, without saying how (the same both ways)."
+  RELATED
+  "A part of the other (a ride part of a trip)."
+  PART_OF
+  "Outdated: the other is its next version."
+  REPLACED_BY
+  "Came from the other."
+  CAME_FROM
+  "Is about the other (a note about a topic)."
+  ABOUT
+  "Merged into the other (only a merge makes it)."
+  MERGED_INTO
+  "Made with the other: a contract with its provider."
+  WITH
+}
+
+"Whether a link is confirmed, or proposed and waiting to be kept or removed."
+enum BrainLinkStatus {
+  CONFIRMED
+  PROPOSED
+}
+
+"""
+One memory with everything it has. Its id is its mind and its UUID, `owner/<uuid>` or
+`claude/<uuid>`. A deleted memory is still read, with `deletedAt`.
+"""
+type BrainMemory {
+  id: ID!
+  mind: BrainMind!
+  kind: BrainKind!
+  title: String!
+  "Why it matters, for one that guides behavior."
+  why: String
+  "When it applies, for one that guides behavior."
+  appliesWhen: String
+  "Where it came from (experienced it, the owner said so)."
+  origin: String!
+  "The memory it came from (the friend, the show), when one."
+  originMemoryId: ID
+  "The words behind it, quoted as they were said."
+  evidence: String
+  happenedFrom: DateTime
+  happenedTo: DateTime
+  "The memory it happened in (a place), deleted or not."
+  happenedIn: BrainMemorySummary
+  "Where exactly it happened: GeoJSON geometry."
+  happenedShape: JSON
+  recordedAt: DateTime!
+  recordedInId: ID
+  recordedShape: JSON
+  "Its kind's properties, a JSON object."
+  properties: JSON!
+  madeBy: BrainMaker!
+  deletedAt: DateTime
+  "Oldest first."
+  notes: [BrainNote!]!
+  "By address."
+  references: [BrainReference!]!
+  "By name."
+  aliases: [BrainAlias!]!
+  "Its links one step out, both ways, oldest first."
+  links: [BrainLink!]!
+  "What happened in it (a place's visits): the latest 20, not deleted, newest first."
+  happenedHere: [BrainMemorySummary!]!
+  "How many memories happened in it, not deleted."
+  happenedHereCount: Int!
+}
+
+"A memory at the other end of something: enough to show it, and to read it next with brainMemory."
+type BrainMemorySummary {
+  id: ID!
+  kind: BrainKind!
+  title: String!
+  happenedFrom: DateTime
+  deleted: Boolean!
+}
+
+"Something written about a memory."
 type BrainNote {
   id: ID!
   text: String!
-  createdAt: DateTime!
-  "When the service's own event consumer handled the note's brain.note.created event; null until then."
-  acknowledgedAt: DateTime
+  madeBy: BrainMaker!
+  writtenAt: DateTime!
 }
 
-type BrainNoteConnection {
-  nodes: [BrainNote!]!
-  pageInfo: PageInfo!
-  totalCount: Int!
+"""
+Where a memory's data lives: an address that stays the same while the record's title or path
+changes (`hub://<service>/<id>`, `hub://files/<id>`, or a web address).
+"""
+type BrainReference {
+  id: ID!
+  address: String!
+  "What recall needs of the record, a JSON object."
+  smallCopy: JSON!
+  "When the record was found to be gone."
+  goneAt: DateTime
+  "When the record was found to no longer open."
+  brokenAt: DateTime
+  madeBy: BrainMaker!
+  addedAt: DateTime!
 }
 
-type PageInfo @shareable {
-  hasNextPage: Boolean!
-  endCursor: String
+"Another name a memory is known by."
+type BrainAlias {
+  id: ID!
+  name: String!
+  madeBy: BrainMaker!
+}
+
+"A link of a memory, from it or to it, with the memory at its other end."
+type BrainLink {
+  id: ID!
+  type: BrainLinkType!
+  status: BrainLinkStatus!
+  "True when the link goes from this memory to the other, false when it comes from the other."
+  outgoing: Boolean!
+  other: BrainMemorySummary!
+  madeBy: BrainMaker!
+  madeAt: DateTime!
 }
 
 type UserError @shareable {
@@ -29,22 +171,56 @@ type UserError @shareable {
   message: String!
 }
 
-type BrainNotePayload {
-  note: BrainNote
+"What a change to a memory gave."
+type BrainMemoryPayload {
+  "The memory as it is now; null when the change was refused."
+  memory: BrainMemory
+  "The change recorded, to undo it by; null when nothing needed to change or it was refused."
+  actionId: ID
   userErrors: [UserError!]!
 }
 
-input CreateBrainNoteInput {
-  "1 to 500 characters, not only spaces."
-  text: String!
+input CreateBrainMemoryInput {
+  "The owner's (default), or Claude's own for its know-how."
+  mind: BrainMind = OWNER
+  kind: BrainKind!
+  "Not empty, at most 500 characters."
+  title: String!
+  "Where it came from: experienced it, the owner said so, read it in a mail."
+  origin: String!
+  "The memory it came from (the friend, the show): `owner/<uuid>`."
+  originMemoryId: ID
+  "The words behind it, quoted as they were said."
+  evidence: String
+  "Why it matters, for one that guides behavior."
+  why: String
+  "When it applies, for one that guides behavior."
+  appliesWhen: String
+  "ISO 8601: a day alone (2026-12-20), or a day and a time with its offset (2026-12-20T10:00:00+01:00)."
+  happenedFrom: String
+  "ISO 8601, not before happenedFrom; left out, it happened at one moment."
+  happenedTo: String
+  "The memory it happened in (a place): `owner/<uuid>`, not deleted."
+  happenedInId: ID
+  "Where exactly it happened: GeoJSON geometry (a point, a line, an area)."
+  happenedShape: JSON
+  "The memory it was recorded in (a context): `owner/<uuid>`, not deleted."
+  recordedInId: ID
+  recordedShape: JSON
+  "Its kind's properties, a JSON object: an activity's sport and numbers, a person's birthday."
+  properties: JSON
+  "Where the change is made (the phone, Claude Code on the server); kept with the change."
+  context: String
+  "Why the change is made; kept with the change."
+  reason: String
 }
 
 type Query {
-  "Newest first."
-  brainNotes(first: Int = 20, after: String): BrainNoteConnection!
+  "One memory with everything it has, deleted or not; null when there is none."
+  brainMemory(id: ID!): BrainMemory
 }
 
 type Mutation {
-  "Writes a note and announces it (brain.note.created)."
-  createBrainNote(input: CreateBrainNoteInput!): BrainNotePayload!
+  "Makes a memory: one action of whoever asks, to undo it by."
+  createBrainMemory(input: CreateBrainMemoryInput!): BrainMemoryPayload!
 }

@@ -4,35 +4,25 @@ declare(strict_types=1);
 
 namespace App\Presentation\Events;
 
-use App\Application\AcknowledgeNote\AcknowledgeNote;
-use App\Application\AcknowledgeNote\Data\NoteCreated;
 use CloudEvents\V1\CloudEventInterface;
 use OpenTelemetry\API\Globals;
 use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
 use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\StatusCode;
-use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
-use RuntimeException;
 use Throwable;
 use Tkotosz\CloudEventsOutbox\Pdo\Deduplication;
-use Turnout\Pipeline\BrokenPipe;
-use Turnout\Pipelines;
 
 /**
  * The way in for events: each event the worker takes from the queue, handled once (deduplicated by
  * its id, in the work's transaction) by the use case for its type, inside a consumer span that
- * continues the trace of the change that recorded it. A use case's `BrokenPipe` throws, so the
- * message goes back on the queue and is tried again in a later round.
+ * continues the trace of the change that recorded it. A use case's `BrokenPipe` is to throw, so
+ * the message goes back on the queue and is tried again in a later round.
  */
 final readonly class HandleEvent
 {
-    public function __construct(
-        private Pipelines $pipelines,
-        private Deduplication $once,
-        private ClockInterface $clock,
-        private LoggerInterface $logger,
-    ) {
+    public function __construct(private Deduplication $once, private LoggerInterface $logger)
+    {
     }
 
     /** @throws Throwable what the work throws: the event stays on the queue */
@@ -64,22 +54,12 @@ final readonly class HandleEvent
         }
     }
 
-    /** @throws RuntimeException when the use case's store is down */
+    /**
+     * The use case for the event's type. None is bound yet (Subscriptions::PATTERNS): an event
+     * that arrives all the same is bound by mistake, and nothing is done.
+     */
     private function work(CloudEventInterface $event): void
     {
-        $result = match ($event->getType()) {
-            'brain.note.created' => $this->pipelines->run(
-                AcknowledgeNote::class,
-                new NoteCreated((string) $event->getSubject(), $this->clock->now()),
-            ),
-            default => null, // bound by mistake: nothing to do
-        };
-        if ($result instanceof BrokenPipe) {
-            throw new RuntimeException(
-                "Handling {$event->getType()} broke: {$result->exception->getMessage()}",
-                0,
-                $result->exception,
-            );
-        }
+        $this->logger->notice('Event of a type the brain does not handle', ['eventType' => $event->getType()]);
     }
 }

@@ -13,6 +13,6 @@ final readonly class Subscriptions
 {
     public const string QUEUE = 'brain';
 
-    /** @var list<string> */
-    public const array PATTERNS = ['brain.note.created'];
+    /** @var list<string> none yet: the queue is declared, bound to nothing */
+    public const array PATTERNS = [];
 }

@@ -91,7 +91,7 @@ final class InMemoryMemoryStore implements MemoryStore
 
     public function referenceAt(string $address): ?Reference
     {
-        foreach ($this->all(Table::References) as $row) {
+        foreach ($this->table(Table::References) as $row) {
             if ($row['address'] === $address) {
                 return self::made(Reference::fromRow($row));
             }
@@ -139,7 +139,7 @@ final class InMemoryMemoryStore implements MemoryStore
 
     public function linkBetween(MemoryRef $from, MemoryRef $to, LinkType $type): ?Link
     {
-        foreach ($this->all(Table::Links) as $row) {
+        foreach ($this->table(Table::Links) as $row) {
             $link = self::made(Link::fromRow($row));
             if ($link->from->equals($from) && $link->to->equals($to) && $link->type === $type) {
                 return $link;
@@ -213,13 +213,13 @@ final class InMemoryMemoryStore implements MemoryStore
                 $rows[] = RowKey::of($table, $row);
             }
         }
-        foreach ($this->all(Table::Links) as $row) {
+        foreach ($this->table(Table::Links) as $row) {
             $link = self::made(Link::fromRow($row));
             if ($link->from->equals($memory) || $link->to->equals($memory)) {
                 $rows[] = RowKey::of(Table::Links, $row);
             }
         }
-        foreach ($this->all(Table::Memories) as $row) {
+        foreach ($this->table(Table::Memories) as $row) {
             if (self::made(Memory::fromRow($row))->pointsAt($memory)) {
                 $rows[] = RowKey::of(Table::Memories, $row);
             }
@@ -228,14 +228,29 @@ final class InMemoryMemoryStore implements MemoryStore
         return $rows;
     }
 
+    /**
+     * Every action recorded, oldest first: what a test checks to tell whether anything was.
+     *
+     * @return list<RecordedAction>
+     */
+    public function log(): array
+    {
+        return $this->log;
+    }
+
     /** @return array<string, mixed>|null */
     private function row(Table $table, Mind $mind, Id $id): ?array
     {
         return $this->rows[$table->value][$mind->value][$id->asString()] ?? null;
     }
 
-    /** @return list<array<string, mixed>> every row of the table, in both minds */
-    private function all(Table $table): array
+    /**
+     * Every row of the table, in both minds, as the change log keeps them: what the read models
+     * kept in memory read.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function table(Table $table): array
     {
         return array_merge(...array_values(array_map(array_values(...), $this->rows[$table->value] ?? [])));
     }
@@ -244,7 +259,7 @@ final class InMemoryMemoryStore implements MemoryStore
     private function rowsOf(Table $table, MemoryRef $memory): array
     {
         $rows = [];
-        foreach ($this->all($table) as $row) {
+        foreach ($this->table($table) as $row) {
             if ($row['mind'] === $memory->mind->value && $row['memory_id'] === $memory->id->asString()) {
                 $rows[] = $row;
             }

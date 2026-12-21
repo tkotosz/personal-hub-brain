@@ -1,4 +1,4 @@
-# A personal-hub service built with Turnout
+# brain: the owner's memories, a personal-hub service built with Turnout
 
 See `README.md` for how it is laid out, run and checked. It meets personal-hub's service contract
 (`../personal-hub/docs/architecture.md`, section 7, and `contract/`); `make contract-verify` in
@@ -11,7 +11,7 @@ image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
   (the queue's bindings and the handler: one use case per event type, deduplicated by event id),
   `src/Presentation/Cli/` (`db:migrate`, `worker:run`), `config/services.php` (database, broker,
   outbox, logger, the runs kept, the spans). A change that records an event records it through
-  `EventRecorder` inside the change's own transaction (`PostgresNotes::add()`).
+  `EventRecorder` inside the change's own transaction.
 - Runs: the runs where a step threw are kept in `var/traces/` (`Traces`: no values, 200 a
   pipeline), a named volume in production (README "Failed runs"); every run and stage is a span
   (`Spans`, the container's `Observer`), nested in the request's or the event's span; the kernel's
@@ -36,14 +36,14 @@ image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
   by hand in `src/Presentation/Cli/Cli.php`.
 - An endpoint, a use case, a command, and a flow several share, is a class making its pipeline:
   the flow returned by `__invoke()`, its `@return` naming the errors it can give, its steps named
-  by class (`->pipe(SaveNote::class)`). The kernel has the container make every class named; a
+  by class (`->pipe(MakeMemory::class)`). The kernel has the container make every class named; a
   class's dependencies go in its own constructor, never passed along.
 - A console command is marked `#[Command('group:name', …)]`: from its input class (constructor
   parameters marked `#[Argument]` / `#[Option]`) to an `Outcome`, every error answered
   (`SomethingBroke` last).
 - Steps are small classes with typed `__invoke()`. A domain error is a value returned, never an
   exception thrown.
-- A value with a rule is a value object (`NoteText`: a private constructor, `from()` giving the
+- A value with a rule is a value object (`Id`: a private constructor, `from()` giving the
   value or a domain error, `asString()`, `equals()`); what holds one holds a valid one. Every
   dependency is required: no optional constructor argument with a default object.
 - PHP's functions that fail by returning `false` are called as their `Safe\` versions
@@ -80,6 +80,33 @@ image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
   too: `use RuntimeException;`, never `\RuntimeException`; `vendor/bin/phpcbf` fixes what it
   reports, long lines are wrapped by hand).
 
+## The brain's own shape
+
+The reference slice is `createBrainMemory` and `brainMemory` (CreateMemory, GetMemory): a new use
+case copies its shape.
+
+- Memories, notes, references, aliases and links are rows of the memory store
+  (`Domain/Memory/MemoryStore`). A change is `RowChange`s recorded as one action by the
+  `Recorder`, with who asked (`Application/Shared/Data/By`) and why; nothing writes the tables
+  otherwise. Shared steps live in `Application/Shared/` (`Memories` finds the memory a request
+  names, `MemoryFields` reads a request's fields, `RecordMemory`, `CheckPointedMemories`); shared
+  errors in `Application/Shared/Error/` (`NotFound`, `MemoryIsDeleted`), beside the domain's
+  `InvalidValue` and `ChangedMeanwhile`.
+- A use case that only reads has a read model (`ReadModel/`) with its own adapter pair:
+  `Infrastructure/Postgres/Postgres<Name>` reading through `PostgresRows` (rows in the change log's
+  shape) and `Infrastructure/Memory/InMemory<Name>` over `InMemoryMemoryStore::table()`, both
+  wired (`config/services.php`, `tests/TestContainer.php`) and tested by one contract test.
+- Who acts comes from `Presentation/Http/GraphQL/Caller`, never from the request's arguments:
+  the owner until the gateways forward the calling client.
+- Each GraphQL field is a class in `Presentation/Http/GraphQL/Fields/` (`<Field>Query`,
+  `<Field>Mutation`), given to `AdminSubgraph` and listed in its resolvers. Arguments are read
+  with `Arguments`, values shaped with `Shapes`, domain errors answered with `UserErrors`. Types
+  are prefixed `Brain`; an item's id is `<mind>/<uuid>`; a mutation's payload gives the memory (read
+  when asked for) and the `actionId` to undo it by.
+- Behat: `MemoriesContext` makes the memories a scenario starts with; `Named` (things by what the
+  scenario calls them), `Kept` (a memory as the store keeps it now), `Run` (runs the `When`'s use
+  case), `ChangeLogContext` and `RefusalsContext` hold the steps every feature shares.
+
 ## Finding your way
 
 Read the service's shape and its runs as text before opening files (`vendor/bin/turnout`, on the
@@ -109,7 +136,7 @@ Each with what to do instead. Add one when you find it; one fixed in Turnout or 
 list.
 
 - List cursors: the SDK's `Connection::encodeCursor()` / `decodeCursor()` hold an id (a UUID),
-  as the example's list pages by id. A list paged by offset writes and reads its own cursor (the
+  for a list paged by id. A list paged by offset writes and reads its own cursor (the
   offset, base64; bills' and matters' `Arguments::cursor()` / `paging()`): `decodeCursor()`
   refuses an offset, and every `after` would give the first page again.
 - Behat: one step text has one definition, whatever its keyword. A method marked `#[Given]` and

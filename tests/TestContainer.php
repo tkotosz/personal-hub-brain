@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
-use App\Application\ListNotes\ReadModel\ListedNotes;
+use App\Application\GetMemory\ReadModel\MemoryViews;
 use App\Domain\Memory\MemoryStore;
-use App\Domain\Notes;
-use App\Infrastructure\InMemory\InMemoryNotes;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
+use App\Infrastructure\Memory\InMemoryMemoryViews;
 use PDO;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -18,10 +17,10 @@ use Turnout\Trace\Traces;
 
 /**
  * The application's own container (config/services.php, as the kernel boots it) with the in-memory
- * memory store and notes in place of PostgreSQL, and an SQLite database in memory with the service's tables for what
- * reads the database directly (health, metrics): what the application tests (Behat calls
- * `create()` for each scenario, behat.php), the port tests and the end-to-end tests run on. No
- * broker: nothing here sends or takes events.
+ * memory store and its read models in place of PostgreSQL, and an SQLite database in memory with
+ * the tables what reads the database directly reads (health, metrics): what the application tests
+ * (Behat calls `create()` for each scenario, behat.php), the port tests and the end-to-end tests
+ * run on. No broker: nothing here sends or takes events.
  */
 final class TestContainer
 {
@@ -38,15 +37,12 @@ final class TestContainer
     /** @param array<string, string|object|null> $services */
     public static function kernel(array $services = []): Kernel
     {
-        $notes = new InMemoryNotes();
         $memories = new InMemoryMemoryStore();
 
         return Kernel::boot(dirname(__DIR__), [
             InMemoryMemoryStore::class => $memories,
             MemoryStore::class => $memories,
-            InMemoryNotes::class => $notes,
-            Notes::class => $notes,
-            ListedNotes::class => $notes,
+            MemoryViews::class => new InMemoryMemoryViews($memories),
             PDO::class => self::database(),
             // what the service logs, kept out of the tests' output
             LoggerInterface::class => new NullLogger(),
@@ -60,7 +56,7 @@ final class TestContainer
     public static function database(): PDO
     {
         $pdo = new PDO('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-        $pdo->exec('CREATE TABLE notes (id TEXT PRIMARY KEY)');
+        $pdo->exec('CREATE TABLE memories (id TEXT PRIMARY KEY)');
         $pdo->exec('CREATE TABLE outbox (id TEXT PRIMARY KEY)');
 
         return $pdo;

@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Tests\Application\AcknowledgeNoteContext;
-use App\Tests\Application\NotesContext;
-use App\Tests\Application\WriteNoteContext;
+use App\Tests\Application\ChangeLogContext;
+use App\Tests\Application\CreateMemoryContext;
+use App\Tests\Application\GetMemoryContext;
+use App\Tests\Application\MemoriesContext;
+use App\Tests\Application\RefusalsContext;
 use App\Tests\TestContainer;
 use Behat\Config\Config;
 use Behat\Config\Profile;
@@ -21,9 +23,13 @@ return new Config()->withProfile(
             'services' => TestContainer::class . '::create',
             'autowire' => true,
         ])->withContexts(
-            NotesContext::class,
-            WriteNoteContext::class,
-            AcknowledgeNoteContext::class,
+            // shared: memories a scenario starts with, the change log, refusals
+            MemoriesContext::class,
+            ChangeLogContext::class,
+            RefusalsContext::class,
+            // one per use case
+            CreateMemoryContext::class,
+            GetMemoryContext::class,
         ),
     ),
 );

@@ -20,6 +20,7 @@ use App\Domain\Memory\Mind;
 use App\Domain\Memory\Moment;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
 use App\Infrastructure\Postgres\PostgresMemoryStore;
+use App\Infrastructure\Postgres\PostgresRows;
 use App\Tests\Support\TestDatabase;
 use App\Tests\Support\TestRows;
 use Closure;
@@ -47,7 +48,7 @@ final class MemoryStoreTest extends TestCase
         yield 'PostgreSQL' => [static function (): MemoryStore {
             self::$pdo = TestDatabase::migrated();
 
-            return new PostgresMemoryStore(self::$pdo, new SystemClock());
+            return new PostgresMemoryStore(self::$pdo, new PostgresRows(self::$pdo), new SystemClock());
         }];
     }
 

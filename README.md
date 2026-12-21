@@ -1,9 +1,13 @@
 # brain
 
-A [personal-hub](https://github.com/tkotosz/personal-hub) service built with the
-[Turnout](https://turnout.readthedocs.io/) framework. It meets the platform's service contract
-(personal-hub `docs/architecture.md`, section 7) and is the template new Turnout services are
-made from: copy it, run `bin/rename <name>`, replace the example.
+The owner's memories, and Claude's: a [personal-hub](https://github.com/tkotosz/personal-hub)
+service built with the [Turnout](https://turnout.readthedocs.io/) framework. A memory has a kind
+(note, place, context, topic, activity, mail, person, contract, organization), a title, where it
+came from, when and where it happened, and its kind's properties; notes, references to where its
+data lives, aliases and links to other memories. It belongs to one mind: the owner's life, or
+Claude's know-how about working with the owner. Every change is one action in a change log, with
+who made it and why. It meets the platform's service contract (personal-hub
+`docs/architecture.md`, section 7).
 
 - **Admin GraphQL** at `/graphql/admin`: a Federation v2 subgraph (`schema/admin.graphql`,
   tkotosz/graphql-federation), each field resolved by running a use case.
@@ -21,9 +25,9 @@ made from: copy it, run `bin/rename <name>`, replace the example.
 - **Migrations** (`migrations/*.sql`, `Turnout\Database\Migrations`) in the `-migrate`
   container, which also declares the service's queue.
 
-The example: a note written through GraphQL (`createBrainNote`) is kept and announced
-(`brain.note.created`); the service's own consumer takes that event from its queue and marks
-the note acknowledged (`acknowledgedAt`), once.
+So far: `createBrainMemory` makes a memory (tool `brain_create_memory`), `brainMemory(id)` reads
+one with everything it has (tool `brain_get_memory`). A memory's id is its mind and its UUID,
+`owner/<uuid>` or `claude/<uuid>`. It publishes and consumes no events yet.
 
 ## Running it
 
@@ -61,21 +65,6 @@ vendor/bin/turnout run <run id> --traces ../personal-hub/var/runs/<service>   # 
 
 Locally (`make up`) the runs stay in the local volume: `docker compose --env-file .env.docker exec
 brain vendor/bin/turnout runs --failed`.
-
-## A new service from it
-
-```sh
-cp -r personal-hub-turnout-brain personal-hub-<name> && cd personal-hub-<name>
-rm -rf .git .env.docker vendor var && git init -b main
-bin/rename <name>                 # every brain / Brain in the files
-composer update --lock            # the package's new name in composer.lock
-make up && make test && make lint
-```
-
-Then replace the example with the service's own: `src/Domain`, `src/Application`,
-`migrations/001-notes.sql`, `schema/admin.graphql`, `mcp-tools/admin.graphql`,
-`src/Presentation/Events/Subscriptions.php` and `HandleEvent`, the labels
-`personal-hub.events.*` in `compose.yaml`, `features/` and `tests/`.
 
 ## Layout and tests
 

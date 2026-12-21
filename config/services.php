@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Application\ListNotes\ReadModel\ListedNotes;
+use App\Application\GetMemory\ReadModel\MemoryViews;
 use App\Domain\Memory\MemoryStore;
-use App\Domain\Notes;
 use App\Infrastructure\Events\CorrelationIdExtension;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresMemoryStore;
-use App\Infrastructure\Postgres\PostgresNotes;
+use App\Infrastructure\Postgres\PostgresMemoryViews;
 use App\Presentation\Cli\Cli;
 use App\Presentation\Http\Api;
 use App\Presentation\Http\Middleware;
@@ -58,12 +57,9 @@ return [
         $required($c, 'MESSAGE_BROKER_URL'),
     ),
 
-    // the memories and the change log, in PostgreSQL
+    // the memories and the change log, in PostgreSQL; the read models of the same tables
     MemoryStore::class => PostgresMemoryStore::class,
-
-    // the example's notes, kept and read in PostgreSQL
-    Notes::class => PostgresNotes::class,
-    ListedNotes::class => PostgresNotes::class,
+    MemoryViews::class => PostgresMemoryViews::class,
     ClockInterface::class => SystemClock::class,
 
     // events: recorded in the outbox table in the change's transaction, with the trace and the

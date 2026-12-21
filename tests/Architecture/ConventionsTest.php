@@ -6,18 +6,21 @@ namespace App\Tests\Architecture;
 
 use App\Presentation\Cli\Cli;
 use App\Presentation\Http\Api;
+use App\Presentation\Http\GraphQL\AdminSubgraph;
 use Behat\Config\Config;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionClass;
+use ReflectionParameter;
 use SplFileInfo;
 
 /**
- * The service's conventions, checked: where a context, an endpoint and a command are named.
- * Nothing is found by scanning when the service runs (`Api` and `Cli` list their classes by hand,
- * `behat.php` its contexts), so a file written and not named is easy to miss; these tests name it.
- * Each failure says the line to write. The service owns them: one that drops a convention deletes
- * its test.
+ * The service's conventions, checked: where a context, an endpoint, a GraphQL field and a command
+ * are named. Nothing is found by scanning when the service runs (`Api`, `AdminSubgraph` and `Cli`
+ * list their classes by hand, `behat.php` its contexts), so a file written and not named is easy
+ * to miss; these tests name it. Each failure says the line to write. The service owns them: one
+ * that drops a convention deletes its test.
  */
 final class ConventionsTest extends TestCase
 {
@@ -62,6 +65,24 @@ final class ConventionsTest extends TestCase
             if (!in_array($command, $listed, true)) {
                 $missing[] = "{$file} is not a command yet: add " . self::shortName($command) . '::class to'
                     . ' commands() in src/Presentation/Cli/Cli.php';
+            }
+        }
+
+        self::assertSame([], $missing);
+    }
+
+    public function testEveryGraphQLFieldIsGivenToTheSubgraph(): void
+    {
+        $given = array_map(
+            static fn (ReflectionParameter $parameter): string => (string) $parameter->getType(),
+            new ReflectionClass(AdminSubgraph::class)->getConstructor()?->getParameters() ?? [],
+        );
+        $missing = [];
+        foreach (self::files('src/Presentation/Http/GraphQL/Fields', '.php') as $file) {
+            $field = self::classOf($file);
+            if (!in_array($field, $given, true)) {
+                $missing[] = "{$file} resolves no field: add it to AdminSubgraph's constructor and its"
+                    . ' resolvers in src/Presentation/Http/GraphQL/AdminSubgraph.php';
             }
         }
 

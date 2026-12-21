@@ -11,7 +11,7 @@ use Turnout\Testing\Responses;
 
 /**
  * End to end, a few on purpose: the service booted as `public/index.php` boots it, its middleware
- * included, on the test container's stores; the contract's endpoints answered, and a note written
+ * included, on the test container's stores; the contract's endpoints answered, and a memory made
  * and read back through GraphQL. The rules are the features', the answers the port tests'.
  */
 final class ApplicationTest extends TestCase
@@ -27,24 +27,38 @@ final class ApplicationTest extends TestCase
         self::assertSame(['status' => 'ok', 'checks' => ['database' => 'ok']], Responses::json($health));
         self::assertStringContainsString("brain_outbox_pending 0\n", (string) $metrics->getBody());
         self::assertSame('application/graphql; charset=utf-8', $tools->getHeaderLine('content-type'));
-        self::assertStringContainsString('@mcpTool(name: "brain_list_notes"', (string) $tools->getBody());
+        self::assertStringContainsString('@mcpTool(name: "brain_get_memory"', (string) $tools->getBody());
         self::assertNotSame('', $health->getHeaderLine('x-correlation-id'), 'the middleware ran');
     }
 
-    public function testANoteWrittenIsReadBack(): void
+    public function testAMemoryMadeIsReadBack(): void
     {
         $kernel = TestContainer::kernel();
 
-        $kernel->handle(Requests::json('/graphql/admin', [
-            'query' => 'mutation { createBrainNote(input: {text: "Buy bread"}) { note { id } } }',
-        ]));
-        $list = $kernel->handle(
-            Requests::json('/graphql/admin', ['query' => '{ brainNotes { nodes { text } totalCount } }']),
-        );
+        $made = Responses::json($kernel->handle(Requests::json('/graphql/admin', [
+            'query' => 'mutation { createBrainMemory(input: {kind: PLACE, title: "Balaton", origin: "been there",'
+                . ' happenedShape: {type: "Point", coordinates: [17.9, 46.9]}}) { memory { id } actionId } }',
+        ])));
+        self::assertIsArray($made);
+        self::assertIsArray($made['data'] ?? null);
+        $payload = $made['data']['createBrainMemory'] ?? null;
+        self::assertIsArray($payload);
+        self::assertIsArray($payload['memory'] ?? null);
+        $id = $payload['memory']['id'] ?? null;
+        self::assertIsString($id);
+        self::assertIsString($payload['actionId'] ?? null);
 
-        self::assertSame(
-            ['data' => ['brainNotes' => ['nodes' => [['text' => 'Buy bread']], 'totalCount' => 1]]],
-            Responses::json($list),
-        );
+        $read = $kernel->handle(Requests::json('/graphql/admin', [
+            'query' => 'query($id: ID!) { brainMemory(id: $id) { kind title origin happenedShape madeBy } }',
+            'variables' => ['id' => $id],
+        ]));
+
+        self::assertSame(['data' => ['brainMemory' => [
+            'kind' => 'PLACE',
+            'title' => 'Balaton',
+            'origin' => 'been there',
+            'happenedShape' => ['type' => 'Point', 'coordinates' => [17.9, 46.9]],
+            'madeBy' => 'OWNER',
+        ]]], Responses::json($read));
     }
 }
