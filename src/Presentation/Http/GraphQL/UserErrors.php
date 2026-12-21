@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http\GraphQL;
 
+use App\Application\AddAlias\Error\AliasTaken;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
 use App\Domain\ChangeLog\ChangedMeanwhile;
@@ -28,7 +29,7 @@ final class UserErrors
     }
 
     /** @return list<array{path: list<string>|null, code: string, message: string}> */
-    public static function of(InvalidValue|NotFound|MemoryIsDeleted|ChangedMeanwhile $error): array
+    public static function of(InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|ChangedMeanwhile $error): array
     {
         return [match (true) {
             $error instanceof InvalidValue => [
@@ -46,6 +47,11 @@ final class UserErrors
                 'code' => 'MEMORY_DELETED',
                 'message' => "The memory {$error->memory->asString()} is deleted: nothing of it changes until it is"
                     . ' restored.',
+            ],
+            $error instanceof AliasTaken => [
+                'path' => ['input', 'name'],
+                'code' => 'ALIAS_TAKEN',
+                'message' => "The memory is already called \"{$error->alias}\" ({$error->existing->asString()}).",
             ],
             $error instanceof ChangedMeanwhile => [
                 'path' => null,
