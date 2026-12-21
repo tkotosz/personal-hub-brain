@@ -8,8 +8,8 @@ use App\Application\ListNotes\ReadModel\ListedNotes;
 use App\Domain\Notes;
 use App\Domain\NoteText;
 use App\Infrastructure\InMemory\InMemoryNotes;
-use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresNotes;
+use App\Tests\Support\TestDatabase;
 use Closure;
 use LogicException;
 use PDO;
@@ -18,12 +18,11 @@ use PHPUnit\Framework\TestCase;
 use Safe\DateTimeImmutable;
 use Tkotosz\CloudEventsOutbox\EventRecorder;
 use Tkotosz\CloudEventsOutbox\Pdo\PdoOutbox;
-use Turnout\Database\Migrations;
 
 /**
  * A contract test: the same cases for the in-memory notes the application tests use and the
  * PostgreSQL ones the service runs on. PostgreSQL runs when `TEST_DATABASE_URL` is set (`make test`
- * sets it to the service's own database): each case in a schema of its own, dropped after it.
+ * sets it): each case in a schema of its own, dropped after it (`TestDatabase`).
  */
 final class NotesTest extends TestCase
 {
@@ -39,7 +38,7 @@ final class NotesTest extends TestCase
     protected function tearDown(): void
     {
         if (self::$pdo !== null) {
-            self::$pdo->exec('DROP SCHEMA IF EXISTS contract_test CASCADE');
+            TestDatabase::drop(self::$pdo);
             self::$pdo = null;
         }
     }
@@ -101,16 +100,7 @@ final class NotesTest extends TestCase
 
     private static function postgres(): PostgresNotes
     {
-        $url = getenv('TEST_DATABASE_URL');
-        if (!is_string($url) || $url === '') {
-            self::markTestSkipped('No PostgreSQL: set TEST_DATABASE_URL');
-        }
-        self::$pdo = Connection::fromUrl($url);
-        self::$pdo->exec(
-            'DROP SCHEMA IF EXISTS contract_test CASCADE; CREATE SCHEMA contract_test; '
-            . 'SET search_path TO contract_test',
-        );
-        new Migrations(self::$pdo, dirname(__DIR__, 2) . '/migrations')->run();
+        self::$pdo = TestDatabase::migrated();
 
         return new PostgresNotes(self::$pdo, new EventRecorder(new PdoOutbox(self::$pdo), 'brain'));
     }

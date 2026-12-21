@@ -16,7 +16,7 @@ services:
     tmpfs: [/var/lib/postgresql]
     network_mode: bridge
     healthcheck:
-      test: [CMD, pg_isready, -U, brain, -d, brain]
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, brain, -d, brain]
       interval: 1s
       retries: 60
 
@@ -35,3 +35,14 @@ services:
     network_mode: service:brain-test-db
     depends_on:
       brain-test-db: { condition: service_healthy }
+
+  # PHPStan and PHPCS need no database: the dev image on Docker's default bridge (Composer may fetch)
+  brain-lint:
+    image: personal-hub/brain-dev
+    user: ${HOST_UID:-1000}:${HOST_GID:-1000}
+    environment:
+      COMPOSER_HOME: /tmp/composer
+      OTEL_PHP_AUTOLOAD_ENABLED: "false"
+    volumes:
+      - .:/app
+    network_mode: bridge

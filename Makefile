@@ -32,6 +32,6 @@ test: ## Behat and PHPUnit in a container, on a throwaway PostgreSQL of their ow
 
 lint: ## PHPStan and PHPCS
 	$(TEST) build -q brain-test
-	$(TEST) run --rm --no-TTY --no-deps brain-test sh -c 'composer install -q --no-progress && vendor/bin/phpstan analyse --no-progress --memory-limit=512M && vendor/bin/phpcs'
+	$(TEST) run --rm --no-TTY brain-lint sh -c 'composer install -q --no-progress && vendor/bin/phpstan analyse --no-progress --memory-limit=512M && vendor/bin/phpcs'
 
 check: test lint
