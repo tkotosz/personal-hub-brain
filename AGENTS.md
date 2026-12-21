@@ -109,6 +109,10 @@ case copies its shape.
   when asked for) and the `actionId` to undo it by. Inputs name the memory `memoryId` and an item
   `<item>Id`; the use cases read them under the field names `memory` and `<item>_id`, so a refusal's
   path (`UserErrors`: camelCase, or its map) names the input field.
+- Port tests of a GraphQL field go in a class of their own in `tests/Ports/Http/GraphQL/`
+  (`<Field>Test`), with the helpers of `GraphQLPort`; end-to-end tests of a part of the API in a
+  class of their own in `tests/EndToEnd/`, with `GraphQLCalls`. Parallel tasks then don't edit the
+  same test file.
 - Behat: `MemoriesContext` makes the memories a scenario starts with; `Named` (things by what the
   scenario calls them), `Kept` (a memory as the store keeps it now), `Run` (runs the `When`'s use
   case), `ChangeLogContext` and `RefusalsContext` hold the steps every feature shares.

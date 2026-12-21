@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Ports\Http;
+namespace App\Tests\Ports\Http\GraphQL;
 
 use App\Application\AddAlias\AddAlias;
 use App\Application\AddAlias\Data\AliasToAdd;
@@ -86,7 +86,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
         );
 
-        self::send(self::query(
+        GraphQLPort::send(GraphQLPort::query(
             'mutation($input: CreateBrainMemoryInput!) { createBrainMemory(input: $input) { actionId } }',
             ['input' => [
                 'mind' => 'CLAUDE',
@@ -119,7 +119,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         $create = StandIn::giving(new Recorded(self::MEMORY, null, self::MEMORY));
 
-        self::send(self::query(
+        GraphQLPort::send(GraphQLPort::query(
             'mutation { createBrainMemory(input: {kind: NOTE, title: "Water meter", origin: "read it"}) { actionId } }',
         ), [CreateMemory::class => $create]);
 
@@ -133,7 +133,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         $get = StandIn::giving(self::view());
 
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation { createBrainMemory(input: {kind: NOTE, title: "Water meter", origin: "read it"}) '
             . '{ memory { id title } actionId userErrors { code } } }',
         ), [
@@ -175,7 +175,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no memory ' . self::PLACE . '.'],
         ];
         yield 'a deleted memory' => [
-            new MemoryIsDeleted(self::ref(self::PLACE)),
+            new MemoryIsDeleted(GraphQLPort::ref(self::PLACE)),
             [
                 'path' => null,
                 'code' => 'MEMORY_DELETED',
@@ -196,7 +196,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     #[DataProvider('refusals')]
     public function testARefusalIsAUserError(object $refusal, array $userError): void
     {
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation { createBrainMemory(input: {kind: NOTE, title: "x", origin: "y"}) '
             . '{ memory { id } actionId userErrors { path code message } } }',
         ), [CreateMemory::class => StandIn::giving($refusal)]);
@@ -216,7 +216,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
         );
 
-        self::send(self::query(
+        GraphQLPort::send(GraphQLPort::query(
             'mutation($input: ChangeBrainMemoryInput!) { changeBrainMemory(input: $input) { actionId } }',
             ['input' => [
                 'memoryId' => self::MEMORY,
@@ -247,7 +247,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         $change = StandIn::giving(new Recorded(self::MEMORY, null, self::MEMORY));
 
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation { changeBrainMemory(input: {memoryId: "' . self::MEMORY . '"}) '
             . '{ actionId userErrors { code } } }',
         ), [ChangeMemory::class => $change]);
@@ -263,7 +263,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         $get = StandIn::giving(self::view());
 
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation { changeBrainMemory(input: {memoryId: "' . self::MEMORY . '", title: "x"}) '
             . '{ memory { id } actionId userErrors { code } } }',
         ), [
@@ -290,11 +290,11 @@ final class AdminGraphQLEndpointTest extends TestCase
             new Recorded(self::MEMORY, TestRows::id('00000000-0000-7000-8000-000000000008'), self::MEMORY),
         );
 
-        $deleted = self::send(self::query(
+        $deleted = GraphQLPort::send(GraphQLPort::query(
             'mutation { deleteBrainMemory(input: {memoryId: "' . self::MEMORY . '", context: "the phone",'
             . ' reason: "no"}) { actionId userErrors { code } } }',
         ), [DeleteMemory::class => $delete]);
-        $restored = self::send(self::query(
+        $restored = GraphQLPort::send(GraphQLPort::query(
             'mutation { restoreBrainMemory(input: {memoryId: "' . self::MEMORY . '"}) '
             . '{ actionId userErrors { code } } }',
         ), [RestoreMemory::class => $restore]);
@@ -333,7 +333,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         yield 'a change to a deleted memory' => [
             $change,
             ChangeMemory::class,
-            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            new MemoryIsDeleted(GraphQLPort::ref(self::MEMORY)),
             [
                 'path' => null,
                 'code' => 'MEMORY_DELETED',
@@ -343,7 +343,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         yield 'a memory already deleted' => [
             $delete,
             DeleteMemory::class,
-            new AlreadyDeleted(self::ref(self::MEMORY)),
+            new AlreadyDeleted(GraphQLPort::ref(self::MEMORY)),
             [
                 'path' => null,
                 'code' => 'ALREADY_DELETED',
@@ -359,7 +359,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         yield 'a memory that is not deleted' => [
             $restore,
             RestoreMemory::class,
-            new NotDeleted(self::ref(self::MEMORY)),
+            new NotDeleted(GraphQLPort::ref(self::MEMORY)),
             [
                 'path' => null,
                 'code' => 'NOT_DELETED',
@@ -369,7 +369,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         yield 'a memory merged away' => [
             $restore,
             RestoreMemory::class,
-            new MergedAway(self::ref(self::MEMORY), self::ref(self::PLACE)),
+            new MergedAway(GraphQLPort::ref(self::MEMORY), GraphQLPort::ref(self::PLACE)),
             [
                 'path' => null,
                 'code' => 'MERGED_AWAY',
@@ -396,7 +396,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         object $refusal,
         array $userError,
     ): void {
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             "mutation { {$field} { memory { id } actionId userErrors { path code message } } }",
         ), [$useCase => StandIn::giving($refusal)]);
 
@@ -413,7 +413,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         $add = StandIn::giving(new Recorded(self::NOTE, null, self::MEMORY));
 
-        self::send(self::query(
+        GraphQLPort::send(GraphQLPort::query(
             'mutation($input: AddBrainNoteInput!) { addBrainNote(input: $input) { actionId } }',
             ['input' => [
                 'memoryId' => self::MEMORY,
@@ -433,7 +433,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         $change = StandIn::giving(new Recorded(self::NOTE, null, self::MEMORY));
 
-        self::send(self::query(
+        GraphQLPort::send(GraphQLPort::query(
             'mutation { changeBrainNote(input: {noteId: "' . self::NOTE . '", text: "123.54 m3"}) { actionId } }',
         ), [ChangeNote::class => $change]);
 
@@ -444,7 +444,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         $remove = StandIn::giving(new Recorded(self::NOTE, null, self::MEMORY));
 
-        self::send(self::query(
+        GraphQLPort::send(GraphQLPort::query(
             'mutation { removeBrainNote(input: {noteId: "' . self::NOTE . '", reason: "wrong"}) { actionId } }',
         ), [RemoveNote::class => $remove]);
 
@@ -480,7 +480,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     ): void {
         $get = StandIn::giving(self::view());
 
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             "mutation { {$field} { memory { id } actionId userErrors { code } } }",
         ), [
             $useCase => StandIn::giving(
@@ -509,7 +509,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no note ' . self::NOTE . '.'],
         ];
         yield 'a deleted memory' => [
-            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            new MemoryIsDeleted(GraphQLPort::ref(self::MEMORY)),
             [
                 'path' => null,
                 'code' => 'MEMORY_DELETED',
@@ -548,7 +548,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         object $refusal,
         array $userError,
     ): void {
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             "mutation { {$field} { memory { id } actionId userErrors { path code message } } }",
         ), [$useCase => StandIn::giving($refusal)]);
 
@@ -561,8 +561,8 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testANoteStoreThatIsDownIsAGraphQLError(): void
     {
-        $answer = self::send(
-            self::query('mutation { removeBrainNote(input: {noteId: "' . self::NOTE . '"}) { actionId } }'),
+        $answer = GraphQLPort::send(
+            GraphQLPort::query('mutation { removeBrainNote(input: {noteId: "' . self::NOTE . '"}) { actionId } }'),
             [RemoveNote::class => StandIn::giving(new BrokenPipe(new RuntimeException('down'), 'Remove'))],
         );
 
@@ -579,7 +579,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             new Recorded(self::ALIAS, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
         );
 
-        self::send(self::query(
+        GraphQLPort::send(GraphQLPort::query(
             'mutation($input: AddBrainAliasInput!) { addBrainAlias(input: $input) { actionId } }',
             ['input' => [
                 'memoryId' => self::MEMORY,
@@ -599,7 +599,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         $get = StandIn::giving(self::view());
 
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation { addBrainAlias(input: {memoryId: "' . self::MEMORY . '", alias: "the loop"}) '
             . '{ memory { id } actionId userErrors { code } } }',
         ), [
@@ -625,7 +625,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             ['path' => ['input', 'alias'], 'code' => 'INVALID_VALUE', 'message' => 'alias is empty'],
         ];
         yield 'a name the memory has' => [
-            new AliasTaken('The Balaton Loop', new ItemRef(Mind::Owner, TestRows::id(self::id(self::ALIAS)))),
+            new AliasTaken('The Balaton Loop', new ItemRef(Mind::Owner, TestRows::id(GraphQLPort::id(self::ALIAS)))),
             [
                 'path' => ['input', 'alias'],
                 'code' => 'ALIAS_TAKEN',
@@ -637,7 +637,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no memory ' . self::MEMORY . '.'],
         ];
         yield 'a deleted memory' => [
-            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            new MemoryIsDeleted(GraphQLPort::ref(self::MEMORY)),
             [
                 'path' => null,
                 'code' => 'MEMORY_DELETED',
@@ -658,7 +658,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     #[DataProvider('aliasRefusals')]
     public function testAnAliasRefusalIsAUserError(object $refusal, array $userError): void
     {
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation { addBrainAlias(input: {memoryId: "' . self::MEMORY . '", alias: "x"}) '
             . '{ memory { id } actionId userErrors { path code message } } }',
         ), [AddAlias::class => StandIn::giving($refusal)]);
@@ -677,7 +677,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         );
         $get = StandIn::giving(self::view());
 
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation { removeBrainAlias(input: {aliasId: "' . self::ALIAS . '", context: "the phone"}) '
             . '{ memory { id } actionId userErrors { code } } }',
         ), [RemoveAlias::class => $remove, GetMemory::class => $get]);
@@ -695,7 +695,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     #[DataProvider('aliasRemovalRefusals')]
     public function testARemovalRefusalIsAUserError(object $refusal, array $userError): void
     {
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation { removeBrainAlias(input: {aliasId: "' . self::ALIAS . '"}) '
             . '{ memory { id } actionId userErrors { path code message } } }',
         ), [RemoveAlias::class => StandIn::giving($refusal)]);
@@ -723,7 +723,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             ],
         ];
         yield 'a deleted memory' => [
-            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            new MemoryIsDeleted(GraphQLPort::ref(self::MEMORY)),
             [
                 'path' => null,
                 'code' => 'MEMORY_DELETED',
@@ -740,7 +740,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             new Recorded(self::LINK, TestRows::id('00000000-0000-7000-8000-000000000009'), self::MEMORY),
         );
 
-        self::send(self::query(
+        GraphQLPort::send(GraphQLPort::query(
             'mutation($input: LinkBrainMemoriesInput!) { linkBrainMemories(input: $input) { actionId } }',
             ['input' => [
                 'fromId' => self::MEMORY,
@@ -765,7 +765,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         $link = StandIn::giving(new Recorded(self::LINK, null, self::MEMORY));
 
-        self::send(self::query(
+        GraphQLPort::send(GraphQLPort::query(
             'mutation { linkBrainMemories(input: {fromId: "' . self::MEMORY . '", toId: "' . self::PLACE
             . '", type: ABOUT}) { actionId } }',
         ), [LinkMemories::class => $link]);
@@ -780,7 +780,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         $get = StandIn::giving(self::view());
 
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation { linkBrainMemories(input: {fromId: "' . self::MEMORY . '", toId: "' . self::PLACE
             . '", type: ABOUT}) { memory { id } actionId userErrors { code } } }',
         ), [
@@ -806,7 +806,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             ['path' => null, 'code' => 'NOT_FOUND', 'message' => 'There is no memory ' . self::PLACE . '.'],
         ];
         yield 'a deleted memory' => [
-            new MemoryIsDeleted(self::ref(self::PLACE)),
+            new MemoryIsDeleted(GraphQLPort::ref(self::PLACE)),
             [
                 'path' => null,
                 'code' => 'MEMORY_DELETED',
@@ -814,7 +814,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             ],
         ];
         yield 'a memory linked to itself' => [
-            new LinkToItself(self::ref(self::MEMORY)),
+            new LinkToItself(GraphQLPort::ref(self::MEMORY)),
             [
                 'path' => null,
                 'code' => 'LINK_TO_ITSELF',
@@ -851,7 +851,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     #[DataProvider('linkRefusals')]
     public function testALinkRefusalIsAUserError(object $refusal, array $userError): void
     {
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation { linkBrainMemories(input: {fromId: "' . self::MEMORY . '", toId: "' . self::PLACE
             . '", type: ABOUT}) { memory { id } actionId userErrors { path code message } } }',
         ), [LinkMemories::class => StandIn::giving($refusal)]);
@@ -865,7 +865,7 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testAStoreThatIsDownWhenLinkingIsAGraphQLError(): void
     {
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation { linkBrainMemories(input: {fromId: "' . self::MEMORY . '", toId: "' . self::PLACE
             . '", type: ABOUT}) { actionId } }',
         ), [LinkMemories::class => StandIn::giving(new BrokenPipe(new RuntimeException('down'), 'RecordLink'))]);
@@ -882,7 +882,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         );
         $get = StandIn::giving(self::view());
 
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation($input: UnlinkBrainMemoriesInput!) { unlinkBrainMemories(input: $input) '
             . '{ memory { id } actionId userErrors { code } } }',
             ['input' => ['linkId' => self::LINK, 'context' => 'the phone', 'reason' => 'it was wrong']],
@@ -916,7 +916,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             ],
         ];
         yield 'a deleted memory it goes from' => [
-            new MemoryIsDeleted(self::ref(self::MEMORY)),
+            new MemoryIsDeleted(GraphQLPort::ref(self::MEMORY)),
             [
                 'path' => null,
                 'code' => 'MEMORY_DELETED',
@@ -937,7 +937,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     #[DataProvider('unlinkRefusals')]
     public function testAnUnlinkRefusalIsAUserError(object $refusal, array $userError): void
     {
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             'mutation { unlinkBrainMemories(input: {linkId: "' . self::LINK . '"}) '
             . '{ memory { id } actionId userErrors { path code message } } }',
         ), [UnlinkMemories::class => StandIn::giving($refusal)]);
@@ -953,7 +953,7 @@ final class AdminGraphQLEndpointTest extends TestCase
     {
         $get = StandIn::giving(self::view());
 
-        $answer = self::send(self::query(
+        $answer = GraphQLPort::send(GraphQLPort::query(
             '{ brainMemory(id: "' . self::MEMORY . '") { id mind kind title happenedFrom happenedTo'
             . ' happenedIn { id kind title deleted } happenedShape recordedAt properties madeBy deletedAt'
             . ' notes { id text madeBy writtenAt } references { address smallCopy } aliases { name }'
@@ -996,10 +996,10 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testEmptyPropertiesAreAnObject(): void
     {
-        $memory = self::memory(self::MEMORY, ['properties' => []]);
+        $memory = GraphQLPort::memory(self::MEMORY, ['properties' => []]);
 
-        $answer = self::send(
-            self::query('{ brainMemory(id: "' . self::MEMORY . '") { properties } }'),
+        $answer = GraphQLPort::send(
+            GraphQLPort::query('{ brainMemory(id: "' . self::MEMORY . '") { properties } }'),
             [GetMemory::class => StandIn::giving(new MemoryView($memory, [], [], [], [], null, [], 0))],
         );
 
@@ -1016,8 +1016,8 @@ final class AdminGraphQLEndpointTest extends TestCase
     #[DataProvider('noMemory')]
     public function testAnIdThatNamesNoMemoryIsNull(object $refusal): void
     {
-        $answer = self::send(
-            self::query('{ brainMemory(id: "owner/nothing") { id } }'),
+        $answer = GraphQLPort::send(
+            GraphQLPort::query('{ brainMemory(id: "owner/nothing") { id } }'),
             [GetMemory::class => StandIn::giving($refusal)],
         );
 
@@ -1026,8 +1026,8 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testAStoreThatIsDownIsAGraphQLError(): void
     {
-        $answer = self::send(
-            self::query('{ brainMemory(id: "' . self::MEMORY . '") { id } }'),
+        $answer = GraphQLPort::send(
+            GraphQLPort::query('{ brainMemory(id: "' . self::MEMORY . '") { id } }'),
             [GetMemory::class => StandIn::giving(new BrokenPipe(new RuntimeException('down'), 'FindView'))],
         );
 
@@ -1039,7 +1039,7 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testABodyThatIsNoGraphQLRequestIs400(): void
     {
-        $answer = self::send(Requests::json('/graphql/admin', ['nothing' => 'here']), []);
+        $answer = GraphQLPort::send(Requests::json('/graphql/admin', ['nothing' => 'here']), []);
 
         self::assertSame(400, Responses::status($answer));
         self::assertSame(
@@ -1050,7 +1050,7 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testTheSubgraphGivesItsSchemaToTheGateway(): void
     {
-        $json = Responses::json(self::send(self::query('{ _service { sdl } }'), []));
+        $json = Responses::json(GraphQLPort::send(GraphQLPort::query('{ _service { sdl } }'), []));
 
         self::assertIsArray($json);
         self::assertIsArray($json['data'] ?? null);
@@ -1062,11 +1062,11 @@ final class AdminGraphQLEndpointTest extends TestCase
     /** A note with a note, linked to a deleted place it happened in. */
     private static function view(): MemoryView
     {
-        $memory = self::memory(
+        $memory = GraphQLPort::memory(
             self::MEMORY,
-            ['happened_in_mind' => 'owner', 'happened_in_id' => self::id(self::PLACE)],
+            ['happened_in_mind' => 'owner', 'happened_in_id' => GraphQLPort::id(self::PLACE)],
         );
-        $place = self::memory(self::PLACE, [
+        $place = GraphQLPort::memory(self::PLACE, [
             'kind' => 'place',
             'title' => 'Örs vezér tere',
             'deleted_at' => '2026-12-20T12:00:00.000000+00:00',
@@ -1092,47 +1092,5 @@ final class AdminGraphQLEndpointTest extends TestCase
             [],
             0,
         );
-    }
-
-    /** @param array<string, mixed> $with */
-    private static function memory(string $ref, array $with = []): Memory
-    {
-        $memory = Memory::fromRow(TestRows::memory(TestRows::id(self::id($ref)), Mind::Owner, $with));
-
-        return $memory instanceof Memory ? $memory : throw new LogicException("{$memory->field} {$memory->problem}");
-    }
-
-    private static function ref(string $ref): MemoryRef
-    {
-        $made = MemoryRef::from($ref);
-
-        return $made instanceof MemoryRef ? $made : throw new LogicException("{$ref} is no memory");
-    }
-
-    private static function id(string $ref): string
-    {
-        return substr($ref, strlen('owner/'));
-    }
-
-    /** @param array<string, mixed> $variables */
-    private static function query(string $query, array $variables = []): ServerRequestInterface
-    {
-        return Requests::json('/graphql/admin', ['query' => $query, 'variables' => $variables]);
-    }
-
-    /** @param array<class-string, StandIn> $standIns */
-    private static function send(ServerRequestInterface $request, array $standIns): ResponseInterface
-    {
-        // the resolvers run the use cases through the container's Pipelines: the stand-ins go there
-        $container = TestContainer::create([
-            Pipelines::class => static fn (Container $c): Pipelines => new Pipelines($c)->with($standIns),
-        ]);
-        $endpoint = $container->get(Pipelines::class)->resolve(AdminGraphQLEndpoint::class);
-        $answer = $endpoint($request);
-        if (!$answer instanceof ResponseInterface) {
-            throw new LogicException('The endpoint did not answer the request');
-        }
-
-        return $answer;
     }
 }
