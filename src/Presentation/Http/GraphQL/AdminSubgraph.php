@@ -6,6 +6,8 @@ namespace App\Presentation\Http\GraphQL;
 
 use App\Presentation\Http\GraphQL\Fields\BrainMemoryQuery;
 use App\Presentation\Http\GraphQL\Fields\CreateBrainMemoryMutation;
+use App\Presentation\Http\GraphQL\Fields\LinkBrainMemoriesMutation;
+use App\Presentation\Http\GraphQL\Fields\UnlinkBrainMemoriesMutation;
 use Tkotosz\GraphQLFederation\Subgraph;
 
 use function Safe\file_get_contents;
@@ -23,6 +25,8 @@ final class AdminSubgraph
     public function __construct(
         private readonly BrainMemoryQuery $brainMemory,
         private readonly CreateBrainMemoryMutation $createBrainMemory,
+        private readonly LinkBrainMemoriesMutation $linkBrainMemories,
+        private readonly UnlinkBrainMemoriesMutation $unlinkBrainMemories,
     ) {
     }
 
@@ -34,6 +38,10 @@ final class AdminSubgraph
                 'Query.brainMemory' => fn (mixed $root, array $args): ?array => ($this->brainMemory)($args),
                 'Mutation.createBrainMemory' => fn (mixed $root, array $args): array
                     => ($this->createBrainMemory)($args),
+                'Mutation.linkBrainMemories' => fn (mixed $root, array $args): array
+                    => ($this->linkBrainMemories)($args),
+                'Mutation.unlinkBrainMemories' => fn (mixed $root, array $args): array
+                    => ($this->unlinkBrainMemories)($args),
             ],
         );
     }

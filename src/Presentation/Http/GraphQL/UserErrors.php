@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http\GraphQL;
 
+use App\Application\LinkMemories\Error\AlreadyLinked;
+use App\Application\LinkMemories\Error\LinkToItself;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
 use App\Domain\ChangeLog\ChangedMeanwhile;
@@ -28,8 +30,9 @@ final class UserErrors
     }
 
     /** @return list<array{path: list<string>|null, code: string, message: string}> */
-    public static function of(InvalidValue|NotFound|MemoryIsDeleted|ChangedMeanwhile $error): array
-    {
+    public static function of(
+        InvalidValue|NotFound|MemoryIsDeleted|LinkToItself|AlreadyLinked|ChangedMeanwhile $error,
+    ): array {
         return [match (true) {
             $error instanceof InvalidValue => [
                 'path' => ['input', self::inputField($error->field)],
@@ -46,6 +49,16 @@ final class UserErrors
                 'code' => 'MEMORY_DELETED',
                 'message' => "The memory {$error->memory->asString()} is deleted: nothing of it changes until it is"
                     . ' restored.',
+            ],
+            $error instanceof LinkToItself => [
+                'path' => null,
+                'code' => 'LINK_TO_ITSELF',
+                'message' => "The memory {$error->memory->asString()} can't be linked to itself.",
+            ],
+            $error instanceof AlreadyLinked => [
+                'path' => null,
+                'code' => 'ALREADY_LINKED',
+                'message' => "The two memories already have this link: {$error->link->asString()}.",
             ],
             $error instanceof ChangedMeanwhile => [
                 'path' => null,
