@@ -13,6 +13,9 @@ use App\Application\RestoreMemory\Error\MergedAway;
 use App\Application\RestoreMemory\Error\NotDeleted;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
+use App\Application\UndoAction\Error\AlreadyUndone;
+use App\Application\UndoAction\Error\UndoBlocked;
+use App\Domain\ChangeLog\Action;
 use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\Memory\InvalidValue;
 
@@ -38,7 +41,7 @@ final class UserErrors
     /** @return list<array{path: list<string>|null, code: string, message: string}> */
     public static function of(
         InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|LinkToItself|AlreadyLinked|FieldLocked|AlreadyDeleted
-        |NotDeleted|MergedAway|ChangedMeanwhile $error,
+        |NotDeleted|MergedAway|AlreadyUndone|UndoBlocked|ChangedMeanwhile $error,
     ): array {
         return [match (true) {
             $error instanceof InvalidValue => [
@@ -92,6 +95,21 @@ final class UserErrors
                 'code' => 'MERGED_AWAY',
                 'message' => "The memory {$error->memory->asString()} was merged into {$error->into->asString()}:"
                     . ' unmerge it instead of restoring it.',
+            ],
+            $error instanceof AlreadyUndone => [
+                'path' => null,
+                'code' => 'ALREADY_UNDONE',
+                'message' => "The action {$error->action->asString()} was undone before, by {$error->by->asString()}:"
+                    . ' undo that to bring it back.',
+            ],
+            $error instanceof UndoBlocked => [
+                'path' => null,
+                'code' => 'UNDO_BLOCKED',
+                'message' => 'Later actions changed what it changed, or point at a memory it made; undo them first,'
+                    . ' newest first: ' . implode(', ', array_map(
+                        static fn (Action $action): string => "{$action->id->asString()} ({$action->reason})",
+                        $error->by,
+                    )) . '.',
             ],
             $error instanceof ChangedMeanwhile => [
                 'path' => null,
