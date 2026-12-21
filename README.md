@@ -93,6 +93,133 @@ made). Who asked comes from the `x-hub-client` header the gateways send, never f
 no header is the owner's. The brain checks no tokens: it trusts the platform network, where only
 the gateways and the automations app call it. The action is in the change log and can be undone.
 
+### Proposals and the intake
+
+A hub service does not write memories itself. An automation rule proposes a record it has, and the
+intake decides what becomes of it. Proposals are kept apart from the change log: a proposal is a
+message, and a memory is only made when the intake carries a decision out (as one action of the
+system, in the proposal's context).
+
+Proposing (`proposeBrainMemory`, input `ProposeBrainMemoryInput`):
+
+- `proposalId` is stable across retries, for example derived from the event and the record. The same
+  id with the same contents gives the first receipt again and records nothing. The same id with
+  other contents is refused.
+- `source` is the hub service (`service`, lowercase letters, digits and `-`) and the record's id
+  there (`recordId`). The record's reference is `hub://<service>/<recordId>`, for example
+  `hub://activities/ride-1`. Two services' records never meet, even with the same record id.
+- `change` is `OBSERVED` (the record as it is now: new or changed) or `DELETED` (only its identity:
+  kind and source).
+- A kind a service leads is proposed only by that service: an activity only by `activities`, a mail
+  only by `mail`. Any other service is refused.
+- An observed record gives its `kind`, a `title` (left out or empty becomes `(no title)`), when it
+  happened, and its `properties` for that kind. An activity needs its `sport`.
+- The answer is the receipt, with status `WAITING` until the intake decides it. Read it again with
+  `brainProposal(proposalId)`, which also gives the outcome, the reasons, the memory and, for a held
+  proposal, its choices.
+
+Example variables for `proposeBrainMemory` (invented data):
+
+```json
+{
+  "input": {
+    "proposalId": "activities-example-ride-1",
+    "source": { "service": "activities", "recordId": "example-ride-1" },
+    "change": "OBSERVED",
+    "kind": "ACTIVITY",
+    "title": "Example morning ride",
+    "happenedFrom": "2026-12-01T07:30:00+01:00",
+    "properties": { "sport": "cycling" }
+  }
+}
+```
+
+Example call step of an automation rule (invented names, the same fields as the tool
+`brain_propose_memory`; the rule's trigger is the hub event that names the record):
+
+```yaml
+  - id: propose
+    call: brain_propose_memory
+    inputs:
+      proposalId: "{{ trigger.data.id }}-v1"
+      service: activities
+      recordId: "{{ trigger.data.id }}"
+      change: OBSERVED
+      kind: ACTIVITY
+      title: "{{ trigger.data.title }}"
+      properties: { sport: cycling }
+```
+
+The intake (the worker runs it for each proposal, see Events) decides in this order. The first
+rule that decides wins:
+
+1. A memory already holds the record's reference: its memory is updated (`UPDATE`) or, when the
+   service deleted the record, the reference is marked gone (`MARK_GONE`). The memory is kept. Only
+   the kind's leading service changes the memory's fields. Any service refreshes the reference's
+   small copy and adds its aliases. A deletion of a record no memory holds is forgotten. A record
+   whose memory was deleted by the owner waits for an answer.
+2. The owner's filter rules (see below).
+3. The code's own rule: every activity the activities service proposes is kept (`KEEP`).
+4. Otherwise the proposal is held (`HOLD`), with two choices: `0` keep (a new memory) and `1` forget.
+   The first choice is the suggestion.
+
+A newer proposal of a record settles its older held one, which is forgotten as superseded. An
+update that changes nothing records no action. A proposal that cannot be carried out fails with its
+error, and the other proposals go on.
+
+Forgotten mail: a forgotten mail keeps its subject, sender and text for 30 days. After that, a
+forgotten mail is reduced to its reference, once; the run does this for up to 100 mails at a time.
+
+Filter rules (`brainFilterRules`, `addBrainFilterRule`, `removeBrainFilterRule`): a rule says what
+a service's proposals of one kind become, kept (`keep: true`) or forgotten (`keep: false`), when no
+memory holds their record yet. Every decision shows the rule's `reason` (not empty, at most 200
+characters). For mail, a rule narrows by:
+
+- `sender`: an address (`ada@example.com`), or a host written `@example.com`. A host covers every
+  address at that host and below it, so `@example.com` also covers `mail.example.com`.
+- `subject`: a part of the subject, in any case. A mail rule needs a sender, a subject or both.
+
+Only one rule may exist for the same service, kind, sender and subject. When several rules apply,
+the narrowest one decides: a rule with a subject before one without, then the narrower sender (an
+address before a host, a longer host before a shorter), then the longer subject. Of equally narrow
+rules, the oldest decides. Adding a rule settles the held proposals it now decides. Removing a rule
+does not change what it already decided.
+
+The review pile: the held proposals, oldest first (`brainReviewPile`, optionally `service`, `first`
+1 to 100, default 20, and `after` for the next page). Each held proposal lists its choices, each with
+its index. The pile also gives the number held in all. A proposal answered between two pages does
+not shift the next page.
+
+Answering (`answerBrainProposal`): `proposalId` and `choice`, the index of one of the held proposal's
+choices. The choice is carried out at once, as one action of whoever answers. Answering a proposal
+that is not held, or with an index it does not have, is refused.
+
+For a held mail answered keep or forget, `remember` also keeps the answer as a filter rule for later
+mail: `SENDER` (the sender's address) or `DOMAIN` (the sender's host). `subject` narrows that rule to
+mail whose subject holds the text; it needs `remember`, is at most 200 characters and must be in
+this mail's own subject. Only a mail can be remembered. The rule settles the other held mail it
+covers, and the answer says how many.
+
+Example answer (invented data): choice `0` (keep) for the held proposal `mail-example-invoice-1`,
+remembering the domain for subjects holding `invoice`:
+
+```json
+{
+  "input": {
+    "proposalId": "mail-example-invoice-1",
+    "choice": 0,
+    "remember": "DOMAIN",
+    "subject": "invoice"
+  }
+}
+```
+
+The dry run (`brainDryRunProposal`, the same input as `proposeBrainMemory`): it checks the input
+exactly as a real proposal, then says what the intake would decide now: `UPDATE`, `MARK_GONE`, `KEEP`,
+`FORGET` or `HOLD`, with the reasons, the memory it would act on and, for a hold, the choices. Nothing
+is kept, announced or recorded. Use it to try a filter rule or a kind of record before real ones
+arrive.
+
 ## Tools for Claude
 
 The tool file `mcp-tools/admin.graphql` is served at `/mcp-tools/admin.graphql`. Each tool is one
@@ -113,6 +240,13 @@ admin operation, named `brain_…`:
   lives, and their gone or broken marks.
 - `brain_attach_file`: attaches a file of the files service.
 - `brain_merge_memories`, `brain_unmerge_memories`: merges and their takebacks.
+- `brain_propose_memory`: proposes a record of a hub service (for automations, not for Claude's own
+  memories; `brain_create_memory` makes those).
+- `brain_proposal`: reads the receipt of a proposal, with its outcome and choices.
+- `brain_review_pile`: lists the held proposals, oldest first.
+- `brain_answer_proposal`: answers a held proposal with one of its choices.
+- `brain_dry_run_proposal`: says what the intake would decide, writing nothing.
+- `brain_filter_rules`, `brain_add_filter_rule`, `brain_remove_filter_rule`: the owner's filter rules.
 
 `tests/Ports/Http/Operations/McpToolsTest.php` checks the file against the schema: each operation
 is one `brain_` tool with a description, and every query and mutation field of the schema is used
@@ -152,6 +286,11 @@ memory that is not deleted. Then it sends `brain.searchReindex.completed` with `
 where `count` is the number of documents sent. A request for other services is left alone, and a
 malformed one is logged and left alone.
 
+Proposals: `brain.proposal.received` (`{ proposalId, candidateId }`) is announced when the brain
+keeps a proposal as a candidate. The brain consumes it itself: its worker runs the intake for that
+proposal, and a proposal already decided (the event came twice, or a run over the waiting ones took
+it first) is left as it is.
+
 The worker sends its events at most 200 a second, reindex pages included.
 
 ## Running it
@@ -175,6 +314,25 @@ log's shape (`{"memories": [...], "notes": [...], "aliases": [...], "references"
 take the whole import back). It refuses anything already there and any memory pointed at that is
 neither in the file nor in the brain; `--dry-run` checks only; `--context` and `--reason` are kept
 with the action.
+
+## Intake commands
+
+- `brain:intake`: the intake decides every waiting proposal, oldest first, and carries the decisions
+  out. It says what it did (`12 in: 10 kept, 2 held`). A proposal that failed makes the command fail;
+  the others still go on.
+- `brain:propose <file> [--dry-run]`: proposes every record of a file, then runs the intake, so the
+  command ends with everything decided. The file has one JSON object a line, each a
+  `ProposeBrainMemoryInput` as GraphQL takes it (enum values by name, `"change": "OBSERVED"`,
+  `"kind": "ACTIVITY"`, the source as `"source": {"service", "recordId"}`). A line already proposed
+  with the same contents is already there, so the same file again proposes nothing new. A line that
+  is refused (with its line number and why) does not stop the others, and the command then fails.
+  `--dry-run` checks and classifies every line and writes nothing.
+- `brain:import-filter-rules <file> [--dry-run]`: brings the standalone brain's mail rules in as
+  filter rules, as one action of the system. The file is a JSON list of rows:
+  `{"id", "action": "keep" | "forget", "sender", "subject": text or null, "made_by", "made_at"}`.
+  The ids, makers and times are kept, and each rule's reason says what it did (`the mail rule: keep
+  mail from example.com`). Nothing is imported when any row is wrong or already there; every problem is
+  told. The held mail the new rules decide is carried out.
 
 ## Failed runs
 
