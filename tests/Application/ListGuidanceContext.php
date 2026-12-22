@@ -31,10 +31,10 @@ final class ListGuidanceContext implements Context
         $this->list(new GuidanceToList(null, null));
     }
 
-    #[When('the owner lists the core memories')]
-    public function theOwnerListsTheCoreMemories(): void
+    #[When('the owner lists the rules')]
+    public function theOwnerListsTheRules(): void
     {
-        $this->list(new GuidanceToList(Role::Core, null));
+        $this->list(new GuidanceToList(Role::Rule, null));
     }
 
     #[When('Claude reads the skill :name')]

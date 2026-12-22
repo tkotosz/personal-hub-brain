@@ -253,8 +253,9 @@ arrive.
 
 A memory can guide Claude, in one of two roles:
 
-- `CORE`: read at the start of every conversation. Its text is at most 2,000 characters; all core
-  memories in force are at most 20,000 together.
+- `RULE`: a way of working, read at the start of every conversation. Its text is at most 2,000
+  characters; all rules in force are at most 20,000 together. (`CORE`, its earlier name, is still
+  accepted.)
 - `SKILL`: listed with when it is used (`appliesWhen`), read when that work comes up. Its text is at
   most 30,000 characters. No two skills have the same name.
 
@@ -273,6 +274,29 @@ Only the owner approves and removes: those two mutations take the owner for gran
 gateway names `admin-app` as the client, and refuse an unknown one (`ONLY_THE_OWNER`). They are not
 actions of the change log, so no undo changes what is in force. What services propose (the intake) never
 becomes guidance.
+
+### Votes and the core
+
+The owner and Claude vote on memories, and the memories with the highest score are the **core**
+(`brainCore`): what every conversation starts with, beside the rules. The core is knowledge, never
+instructions, and nobody approves it: memories move in and out by their score.
+
+- `voteOnBrainMemories` votes up (it helped) or down (it was there and did not), 1 to 50 memories at
+  once. The owner's vote counts 3, Claude's 1; the automations and unknown clients don't vote. A second
+  vote by the same voter on the same day (UTC) replaces the first. `starting` gives a memory nobody has
+  voted on 1 to 5 votes at once, for one moved in from elsewhere.
+- `countBrainMemoryOpening`: Claude opened a memory, which counts 0.2, once a day. A memory of the core
+  gets nothing for being opened: being loaded must not keep it there.
+- A vote counts half after 60 days and nothing after a year. The score is the sum of what a memory's
+  votes count now.
+- The core is filled from the highest score down until the first memory that does not fit in 10,000
+  characters; a memory needs a score of 0.5 to be in it. Of each it has the title, when it applies (at most
+  200 characters) and its notes (at most 500).
+- These can't be in it, and take no votes: rules and skills, waiting ones too; mail; and what was made from
+  mail (a memory with a reference to a mail, or one that came from such a memory, by its origin or a
+  `CAME_FROM` link).
+
+The votes are in the `votes` table and not in the change log: they change no memory.
 
 ## Tools for Claude
 
@@ -302,6 +326,7 @@ admin operation, named `brain_…`:
 - `brain_dry_run_proposal`: says what the intake would decide, writing nothing.
 - `brain_filter_rules`, `brain_add_filter_rule`, `brain_remove_filter_rule`: the owner's filter rules.
 - `brain_guidance`, `brain_save_guidance`: what guides Claude; saving waits for the owner's approval.
+- `brain_core`, `brain_vote`, `brain_count_opening`: the core, and the votes that decide it.
 
 `tests/Ports/Http/Operations/McpToolsTest.php` checks the file against the schema: each operation
 is one `brain_` tool with a description, and every query and mutation field of the schema is used

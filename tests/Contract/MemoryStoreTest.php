@@ -414,6 +414,33 @@ final class MemoryStoreTest extends TestCase
 
     /** @param Closure(): MemoryStore $make */
     #[DataProvider('stores')]
+    public function testTheLinksOfATypeFromAMemoryComeOldestFirst(Closure $make): void
+    {
+        $store = $make();
+        [$memory] = self::addMemory($store);
+        [$other] = self::addMemory($store);
+        [$third] = self::addMemory($store);
+        self::assertNull($store->record(self::action($store), [
+            RowChange::add(Table::Links, TestRows::link($store->nextId(), $memory, $other, [
+                'type' => 'came_from', 'made_at' => '2026-12-20T13:00:01.000000+00:00',
+            ])),
+            RowChange::add(Table::Links, TestRows::link($store->nextId(), $memory, $third, ['type' => 'came_from'])),
+            RowChange::add(Table::Links, TestRows::link($store->nextId(), $memory, $other)),
+            RowChange::add(Table::Links, TestRows::link($store->nextId(), $other, $memory, ['type' => 'came_from'])),
+        ]));
+
+        self::assertSame(
+            [$third->asString(), $other->asString()],
+            array_map(static fn ($link): string => $link->to->asString(), $store->linksFrom(
+                $memory,
+                LinkType::CameFrom,
+            )),
+        );
+        self::assertSame([], $store->linksFrom($third, LinkType::CameFrom));
+    }
+
+    /** @param Closure(): MemoryStore $make */
+    #[DataProvider('stores')]
     public function testAMemorysReferencesComeOldestFirst(Closure $make): void
     {
         $store = $make();

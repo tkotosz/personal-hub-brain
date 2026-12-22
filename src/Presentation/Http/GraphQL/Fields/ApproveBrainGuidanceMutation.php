@@ -6,8 +6,8 @@ namespace App\Presentation\Http\GraphQL\Fields;
 
 use App\Application\ApproveGuidance\ApproveGuidance;
 use App\Application\ApproveGuidance\Data\GuidanceToApprove;
-use App\Application\ApproveGuidance\Error\CoreIsFull;
 use App\Application\ApproveGuidance\Error\TextChanged;
+use App\Application\ApproveGuidance\Error\TooManyRules;
 use App\Application\Shared\Data\ListedGuidance;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
@@ -54,7 +54,7 @@ final readonly class ApproveBrainGuidanceMutation
             $approved instanceof MemoryIsDeleted,
             $approved instanceof TextChanged,
             $approved instanceof SkillNameTaken,
-            $approved instanceof CoreIsFull => [
+            $approved instanceof TooManyRules => [
                 'guidance' => null,
                 'userErrors' => UserErrors::of($approved),
             ],

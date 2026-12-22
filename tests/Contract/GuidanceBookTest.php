@@ -73,8 +73,8 @@ final class GuidanceBookTest extends TestCase
             'why' => null,
             'text' => "Warm the pot.\n\nThen: ä / \\ 🍵",
         ]);
-        $secondOfTwo = self::guidance(3, 'core', '2026-12-20T08:00:00+00:00', null);
-        $firstOfTwo = self::guidance(2, 'core', '2026-12-20T08:00:00+00:00', null);
+        $secondOfTwo = self::guidance(3, 'rule', '2026-12-20T08:00:00+00:00', null);
+        $firstOfTwo = self::guidance(2, 'rule', '2026-12-20T08:00:00+00:00', null);
         $book->keep($later);
         $book->keep($secondOfTwo);
         $book->keep($firstOfTwo);
@@ -92,9 +92,9 @@ final class GuidanceBookTest extends TestCase
     {
         [$store, $book] = $make();
         self::memories($store, 1, 2);
-        $waiting = self::guidance(1, 'core', '2026-12-20T08:00:00+00:00', null);
-        $other = self::guidance(2, 'core', '2026-12-20T09:00:00+00:00', null);
-        $approved = self::guidance(1, 'core', '2026-12-20T08:00:00+00:00', ['name' => 'Tea']);
+        $waiting = self::guidance(1, 'rule', '2026-12-20T08:00:00+00:00', null);
+        $other = self::guidance(2, 'rule', '2026-12-20T09:00:00+00:00', null);
+        $approved = self::guidance(1, 'rule', '2026-12-20T08:00:00+00:00', ['name' => 'Tea']);
         $book->keep($waiting);
         $book->keep($other);
         $book->keep($approved);
@@ -113,7 +113,7 @@ final class GuidanceBookTest extends TestCase
     {
         [$store, $book] = $make();
         $made = self::memories($store, 1);
-        $guidance = self::guidance(1, 'core', '2026-12-20T08:00:00+00:00', ['name' => 'Tea']);
+        $guidance = self::guidance(1, 'rule', '2026-12-20T08:00:00+00:00', ['name' => 'Tea']);
         $book->keep($guidance);
 
         self::assertNull($store->record(self::action(200), [$made->reversed()]));

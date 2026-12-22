@@ -13,6 +13,7 @@ use App\Tests\Application\AttachFileContext;
 use App\Tests\Application\ChangeLogContext;
 use App\Tests\Application\ChangeMemoryContext;
 use App\Tests\Application\ChangeNoteContext;
+use App\Tests\Application\CountOpeningContext;
 use App\Tests\Application\CreateMemoryContext;
 use App\Tests\Application\DeleteMemoryContext;
 use App\Tests\Application\DryRunProposalContext;
@@ -38,6 +39,7 @@ use App\Tests\Application\ProcessProposalContext;
 use App\Tests\Application\ProposalStateContext;
 use App\Tests\Application\ProposeFromFileContext;
 use App\Tests\Application\ProposeMemoryContext;
+use App\Tests\Application\ReadCoreContext;
 use App\Tests\Application\RecentActionsContext;
 use App\Tests\Application\RefusalsContext;
 use App\Tests\Application\RemoveAliasContext;
@@ -53,6 +55,8 @@ use App\Tests\Application\SearchMemoriesContext;
 use App\Tests\Application\UndoActionContext;
 use App\Tests\Application\UnlinkMemoriesContext;
 use App\Tests\Application\UnmergeMemoriesContext;
+use App\Tests\Application\VoteOnMemoriesContext;
+use App\Tests\Application\VotesContext;
 use App\Tests\TestContainer;
 use Behat\Config\Config;
 use Behat\Config\Profile;
@@ -76,6 +80,7 @@ return new Config()->withProfile(
             IntakeContext::class,
             MeaningContext::class,
             GuidanceContext::class,
+            VotesContext::class,
             // one per use case
             CreateMemoryContext::class,
             GetMemoryContext::class,
@@ -122,6 +127,9 @@ return new Config()->withProfile(
             ApproveGuidanceContext::class,
             RemoveGuidanceContext::class,
             ListGuidanceContext::class,
+            VoteOnMemoriesContext::class,
+            CountOpeningContext::class,
+            ReadCoreContext::class,
         ),
     ),
 );

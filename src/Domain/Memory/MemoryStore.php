@@ -92,6 +92,14 @@ interface MemoryStore
     public function linkBetween(MemoryRef $from, MemoryRef $to, LinkType $type): ?Link;
 
     /**
+     * The links of this type that start from the memory, oldest first.
+     *
+     * @return list<Link>
+     * @throws RuntimeException
+     */
+    public function linksFrom(MemoryRef $from, LinkType $type): array;
+
+    /**
      * Makes the changes as one action and records them in the change log, in one transaction:
      * all of them, or, when a row is no longer as a change's `before` says, none
      * (ChangedMeanwhile, naming the rows). In the same transaction it announces what changed

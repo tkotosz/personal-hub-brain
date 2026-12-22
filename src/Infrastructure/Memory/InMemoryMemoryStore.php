@@ -193,6 +193,21 @@ final class InMemoryMemoryStore implements MemoryStore
         return null;
     }
 
+    public function linksFrom(MemoryRef $from, LinkType $type): array
+    {
+        $links = [];
+        foreach ($this->table(Table::Links) as $row) {
+            $link = self::made(Link::fromRow($row));
+            if ($link->from->equals($from) && $link->type === $type) {
+                $links[] = $link;
+            }
+        }
+        usort($links, static fn (Link $a, Link $b): int => $a->madeAt <=> $b->madeAt
+            ?: strcmp($a->id->asString(), $b->id->asString()));
+
+        return $links;
+    }
+
     public function record(Action $action, array $changes): ?ChangedMeanwhile
     {
         $changed = [];

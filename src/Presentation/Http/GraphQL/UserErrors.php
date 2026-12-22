@@ -8,8 +8,8 @@ use App\Application\AddAlias\Error\AliasTaken;
 use App\Application\AnswerProposal\Error\CantRemember;
 use App\Application\AnswerProposal\Error\NoSuchChoice;
 use App\Application\AnswerProposal\Error\NotHeld;
-use App\Application\ApproveGuidance\Error\CoreIsFull;
 use App\Application\ApproveGuidance\Error\TextChanged;
+use App\Application\ApproveGuidance\Error\TooManyRules;
 use App\Application\ChangeMemory\Error\FieldLocked;
 use App\Application\DeleteMemory\Error\AlreadyDeleted;
 use App\Application\LinkMemories\Error\AlreadyLinked;
@@ -35,9 +35,13 @@ use App\Application\UndoAction\Error\AlreadyUndone;
 use App\Application\UndoAction\Error\UndoBlocked;
 use App\Application\UnmergeMemories\Error\MergeTakenBack;
 use App\Application\UnmergeMemories\Error\NotAMerge;
+use App\Application\VoteOnMemories\Error\CantBeInTheCore;
+use App\Application\VoteOnMemories\Error\HasVotes;
+use App\Application\VoteOnMemories\Error\NotAVoter;
 use App\Domain\ChangeLog\Action;
 use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\Memory\InvalidValue;
+use App\Domain\Voting\Unfit;
 
 /**
  * The use cases' domain errors as GraphQL `userErrors`: a value that can't be names its input
@@ -65,7 +69,8 @@ final class UserErrors
         |AlreadyLinked|FieldLocked|AlreadyDeleted|NotDeleted|MergedAway|AlreadyUndone|UndoBlocked
         |SameMemory|DifferentKinds|DifferentMinds|BothLed|KeepTheLed|NotAMerge|MergeTakenBack
         |ProposalIdTaken|RuleExists|NotHeld|NoSuchChoice|CantRemember|ChangedMeanwhile
-        |OnlyTheOwner|HasAnotherRole|SeveralNotes|SkillNameTaken|TextChanged|CoreIsFull $error,
+        |OnlyTheOwner|HasAnotherRole|SeveralNotes|SkillNameTaken|TextChanged|TooManyRules
+        |NotAVoter|CantBeInTheCore|HasVotes $error,
     ): array {
         return [match (true) {
             $error instanceof InvalidValue => [
@@ -243,11 +248,29 @@ final class UserErrors
                 'code' => 'TEXT_CHANGED',
                 'message' => "The memory {$error->memory->asString()} says something else by now: read it again.",
             ],
-            $error instanceof CoreIsFull => [
+            $error instanceof TooManyRules => [
                 'path' => null,
-                'code' => 'CORE_IS_FULL',
-                'message' => "The core memories would be {$error->length} characters together, at most"
+                'code' => 'TOO_MANY_RULES',
+                'message' => "The rules would be {$error->length} characters together, at most"
                     . " {$error->longest} are allowed: shorten or remove some first.",
+            ],
+            $error instanceof NotAVoter => [
+                'path' => null,
+                'code' => 'NOT_A_VOTER',
+                'message' => 'Only the owner (in the admin app) and Claude vote on memories.',
+            ],
+            $error instanceof CantBeInTheCore => [
+                'path' => null,
+                'code' => 'CANT_BE_IN_THE_CORE',
+                'message' => "The memory {$error->memory->asString()} can't be in the core: " . match ($error->why) {
+                    Unfit::Guides => 'it is a rule or a skill, loaded when the owner approved it.',
+                    Unfit::FromMail => 'it is a mail or was made from one.',
+                },
+            ],
+            $error instanceof HasVotes => [
+                'path' => ['input', 'starting'],
+                'code' => 'HAS_VOTES',
+                'message' => "The memory {$error->memory->asString()} has votes already: vote up or down.",
             ],
             $error instanceof ChangedMeanwhile => [
                 'path' => null,

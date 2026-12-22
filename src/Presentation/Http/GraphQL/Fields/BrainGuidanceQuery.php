@@ -7,7 +7,6 @@ namespace App\Presentation\Http\GraphQL\Fields;
 use App\Application\ListGuidance\Data\GuidanceList;
 use App\Application\ListGuidance\Data\GuidanceToList;
 use App\Application\ListGuidance\ListGuidance;
-use App\Domain\Guidance\Role;
 use App\Presentation\Http\GraphQL\Arguments;
 use App\Presentation\Http\GraphQL\GuidanceShapes;
 use RuntimeException;
@@ -28,7 +27,7 @@ final readonly class BrainGuidanceQuery
     public function __invoke(array $args): array
     {
         $list = $this->pipelines->run(ListGuidance::class, new GuidanceToList(
-            Role::tryFrom(Arguments::enum($args, 'role') ?? ''),
+            Arguments::role(Arguments::string($args, 'role')),
             Arguments::string($args, 'name'),
         ));
 

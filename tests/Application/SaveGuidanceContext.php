@@ -36,10 +36,10 @@ final class SaveGuidanceContext implements Context
         $this->save(new GuidanceToSave(new By(Maker::Claude), Role::Skill, null, $name, $when, null, $text, null));
     }
 
-    #[When('/^the owner saves the core memory "([^"]*)"$/')]
-    public function theOwnerSavesTheCoreMemory(string $name): void
+    #[When('/^the owner saves the rule "([^"]*)"$/')]
+    public function theOwnerSavesTheRule(string $name): void
     {
-        $this->save(new GuidanceToSave(new By(Maker::Owner), Role::Core, null, $name, null, null, null, null));
+        $this->save(new GuidanceToSave(new By(Maker::Owner), Role::Rule, null, $name, null, null, null, null));
     }
 
     #[When('/^Claude changes the text of the skill "([^"]*)" to "([^"]*)"$/')]
@@ -57,12 +57,12 @@ final class SaveGuidanceContext implements Context
         ));
     }
 
-    #[When('Claude saves :title as a core memory')]
-    public function claudeSavesAsACoreMemory(string $title): void
+    #[When('Claude saves :title as a rule')]
+    public function claudeSavesAsARule(string $title): void
     {
         $this->save(new GuidanceToSave(
             new By(Maker::Claude),
-            Role::Core,
+            Role::Rule,
             $this->named->ref($title),
             null,
             null,
@@ -91,7 +91,7 @@ final class SaveGuidanceContext implements Context
         Assert::same($memory->madeBy->value, $maker);
     }
 
-    #[Then('/^it is refused: it is (core|skill) guidance already$/')]
+    #[Then('/^it is refused: it is (rule|skill) guidance already$/')]
     public function itHasAnotherRole(string $role): void
     {
         $refusal = $this->lastResult->value;

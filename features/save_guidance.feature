@@ -1,13 +1,13 @@
 Feature: Save guidance
   In order to have Claude work my way in every conversation
   As the owner or Claude
-  I want to save core memories and skills
+  I want to save rules and skills
 
   Rules:
-    - Guidance is a core memory (read at the start of every conversation) or a skill (read when its work comes up). It is a memory like any other: its title is the name, its notes are the text.
+    - Guidance is a rule (read at the start of every conversation) or a skill (read when its work comes up). It is a memory like any other: its title is the name, its notes are the text.
     - What is saved waits for the owner's approval; what the owner approved before stays in force until then.
     - A new one is a note in Claude's mind, made as one action. A change is one action too; what is not given stays as it is.
-    - A skill says when it is used and how the work is done; a core memory may be a name alone.
+    - A skill says when it is used and how the work is done; a rule may be a name alone.
     - No two skills have the same name, any case.
     - A memory guides in one role at a time. A record another service leads (a mail, an activity) can't guide.
     - A text is replaced as a whole only when the memory has at most one note.
@@ -23,9 +23,9 @@ Feature: Save guidance
     And it is recorded as one action by Claude: save the skill guidance "tea"
     And it changed 2 rows
 
-  Scenario: A core memory may be a name alone
-    When the owner saves the core memory "The owner drinks tea"
-    Then the core memory "The owner drinks tea" waits for the owner, with nothing in force
+  Scenario: A rule may be a name alone
+    When the owner saves the rule "The owner drinks tea"
+    Then the rule "The owner drinks tea" waits for the owner, with nothing in force
     And it changed 1 row
 
   Scenario: A changed skill leaves what is in force as it was
@@ -48,10 +48,10 @@ Feature: Save guidance
     When the owner lists the guidance
     Then the skill "tea" waits for the owner, with "Warm the pot first." in force
 
-  Scenario: A memory there is becomes a core memory
+  Scenario: A memory there is becomes a rule
     Given the owner has a "topic" called "The bike"
-    When Claude saves "The bike" as a core memory
-    Then the core memory "The bike" waits for the owner, with nothing in force
+    When Claude saves "The bike" as a rule
+    Then the rule "The bike" waits for the owner, with nothing in force
     And nothing is recorded
 
   Scenario Outline: A skill needs to say when it is used and how
@@ -72,13 +72,13 @@ Feature: Save guidance
 
   Scenario: A memory in the other role
     Given the skill "tea" for "making tea" that says "Warm the pot first." is in force
-    When Claude saves "tea" as a core memory
+    When Claude saves "tea" as a rule
     Then it is refused: it is skill guidance already
     And nothing is recorded
 
   Scenario: A record another service leads
     Given the owner has a "ride" activity called "Morning ride"
-    When Claude saves "Morning ride" as a core memory
+    When Claude saves "Morning ride" as a rule
     Then it is refused because memory is an activity record: it can't guide Claude
 
   Scenario: A text of several notes is not replaced as a whole
@@ -91,5 +91,5 @@ Feature: Save guidance
   Scenario: A deleted memory
     Given the owner has a "topic" called "The bike"
     And "The bike" has been deleted
-    When Claude saves "The bike" as a core memory
+    When Claude saves "The bike" as a rule
     Then it is refused: "The bike" is deleted

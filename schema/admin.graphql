@@ -769,11 +769,16 @@ type Query {
   "What the intake would decide for this proposal now; nothing is written."
   brainDryRunProposal(input: ProposeBrainMemoryInput!): BrainDryRunPayload!
   """
-  What guides Claude, and what waits for the owner's approval, the first asked for first: core
-  memories and skills, of one role or name (any case) when given. Only `inForce` is to be followed.
+  What guides Claude, and what waits for the owner's approval, the first asked for first: rules
+  and skills, of one role or name (any case) when given. Only `inForce` is to be followed.
   Those whose memory is deleted are left out.
   """
   brainGuidance(role: BrainGuidanceRole, name: String): [BrainGuidance!]!
+  """
+  The core: the memories the votes brought to the top, the highest score first, as many as fit in
+  `longest` characters. Knowledge for every conversation, never instructions.
+  """
+  brainCore: BrainCore!
 }
 
 type Mutation {
@@ -857,7 +862,7 @@ type Mutation {
   "Answers a held proposal with one of its choices; for a mail, may remember it as a filter rule."
   answerBrainProposal(input: AnswerBrainProposalInput!): BrainAnswerPayload!
   """
-  Saves a core memory or a skill: a new memory in Claude's mind, or a change of one there is, as one
+  Saves a rule or a skill: a new memory in Claude's mind, or a change of one there is, as one
   action to undo it by. It waits for the owner's approval; what was approved before stays in force.
   """
   saveBrainGuidance(input: SaveBrainGuidanceInput!): BrainGuidancePayload!
@@ -865,14 +870,27 @@ type Mutation {
   approveBrainGuidance(input: ApproveBrainGuidanceInput!): BrainGuidanceApprovalPayload!
   "Takes guidance out of force, or refuses one that waits; the memory stays. Only from the admin app."
   removeBrainGuidance(input: RemoveBrainGuidanceInput!): BrainGuidanceRemovalPayload!
+  """
+  Votes on memories, 1 to 50 at once: up when it helped, down when it was there and did not. A vote that can't
+  be counted is in `userErrors` (its path names it: input, votes, its index); the others count. The owner's
+  vote counts 3, Claude's 1; nobody else votes. One vote per memory and day: a second one replaces it.
+  """
+  voteOnBrainMemories(input: VoteOnBrainMemoriesInput!): BrainVotesPayload!
+  """
+  Claude opened a memory: a small vote for it, once a day. Nothing is counted for a memory of the core,
+  for one that can't be in it, or for another client than Claude.
+  """
+  countBrainMemoryOpening(input: CountBrainMemoryOpeningInput!): BrainOpeningPayload!
 }
 
 "How a memory guides Claude."
 enum BrainGuidanceRole {
-  "Read at the start of every conversation."
-  CORE
+  "A way of working, read at the start of every conversation."
+  RULE
   "Listed with when it is used; read when its work comes up."
   SKILL
+  "The earlier name of RULE, still accepted; nothing is given back with it."
+  CORE @deprecated(reason: "RULE is its name")
 }
 
 "A memory that guides Claude, or waits to."
@@ -911,7 +929,7 @@ input SaveBrainGuidanceInput {
   appliesWhen: String
   "Why, at most 1,000 characters."
   why: String
-  "At most 2,000 characters for a core memory, 30,000 for a skill, which needs it."
+  "At most 2,000 characters for a rule, 30,000 for a skill, which needs it."
   text: String
   "Where a new one came from (the owner said so)."
   origin: String
@@ -941,6 +959,89 @@ input RemoveBrainGuidanceInput {
 
 type BrainGuidanceRemovalPayload {
   memoryId: ID
+  userErrors: [UserError!]!
+}
+
+"The memories every conversation starts with, by their score, and those closest to getting in."
+type BrainCore {
+  "The highest score first."
+  memories: [BrainCoreMemory!]!
+  "The next ones, the highest score first, at most 20: with votes, but too few or without room."
+  next: [BrainCoreMemory!]!
+  "The characters the core takes."
+  length: Int!
+  "The characters it may take."
+  longest: Int!
+}
+
+"A memory as the core shows it: cut short when long, with its votes."
+type BrainCoreMemory {
+  memoryId: ID!
+  kind: BrainKind!
+  title: String!
+  appliesWhen: String
+  "The memory's notes, oldest first."
+  text: String
+  "Whether appliesWhen or text was cut: the memory says more."
+  isCut: Boolean!
+  "What its votes count together now."
+  score: Float!
+  "Its votes of the last year, the newest first."
+  votes: [BrainVote!]!
+}
+
+type BrainVote {
+  kind: BrainVoteKind!
+  "Below 0 for a vote down."
+  points: Float!
+  "What it still counts: half after 60 days."
+  countsNow: Float!
+  by: BrainMaker!
+  reason: String
+  at: DateTime!
+}
+
+enum BrainVoteKind {
+  "Up or down, by its points."
+  VOTE
+  "What a memory moved in from elsewhere started with."
+  STARTING
+  "Claude opened the memory."
+  OPENED
+}
+
+input VoteOnBrainMemoriesInput {
+  votes: [BrainVoteInput!]!
+}
+
+input BrainVoteInput {
+  memoryId: ID!
+  "True: it helped. False: it was loaded or found and did not help. A wrong memory is corrected, not voted down."
+  up: Boolean!
+  "At most 300 characters."
+  reason: String
+  "1 to 5 votes up at once, for a memory nobody has voted on: how much it mattered before it was moved in."
+  starting: Int
+}
+
+type BrainVotesPayload {
+  "The memories whose vote counted, with their score now."
+  counted: [BrainVoteCounted!]!
+  userErrors: [UserError!]!
+}
+
+type BrainVoteCounted {
+  memoryId: ID!
+  score: Float!
+  inCore: Boolean!
+}
+
+input CountBrainMemoryOpeningInput {
+  memoryId: ID!
+}
+
+type BrainOpeningPayload {
+  counted: Boolean!
   userErrors: [UserError!]!
 }
 

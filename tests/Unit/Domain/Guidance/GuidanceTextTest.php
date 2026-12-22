@@ -18,25 +18,25 @@ final class GuidanceTextTest extends TestCase
     public static function texts(): iterable
     {
         $skill = ['applies_when' => 'making tea', 'text' => 'Warm the pot.'];
-        yield 'a core memory by its name alone' => [[], Role::Core, null];
+        yield 'a rule by its name alone' => [[], Role::Rule, null];
         yield 'a skill' => [$skill, Role::Skill, null];
         yield 'a skill that says no when' => [['text' => 'x'], Role::Skill, 'applies_when is needed'];
         yield 'a skill that says no how' => [['applies_when' => 'x'], Role::Skill, 'text is needed'];
-        yield 'the longest name' => [['name' => str_repeat('é', 100)], Role::Core, null];
+        yield 'the longest name' => [['name' => str_repeat('é', 100)], Role::Rule, null];
         yield 'a longer name' => [
-            ['name' => str_repeat('é', 101)], Role::Core, 'name is longer than 100 characters',
+            ['name' => str_repeat('é', 101)], Role::Rule, 'name is longer than 100 characters',
         ];
-        yield 'the longest when' => [['applies_when' => str_repeat('é', 1000)], Role::Core, null];
+        yield 'the longest when' => [['applies_when' => str_repeat('é', 1000)], Role::Rule, null];
         yield 'a longer when' => [
-            ['applies_when' => str_repeat('é', 1001)], Role::Core, 'applies_when is longer than 1000 characters',
+            ['applies_when' => str_repeat('é', 1001)], Role::Rule, 'applies_when is longer than 1000 characters',
         ];
-        yield 'the longest why' => [['why' => str_repeat('é', 1000)], Role::Core, null];
+        yield 'the longest why' => [['why' => str_repeat('é', 1000)], Role::Rule, null];
         yield 'a longer why' => [
-            ['why' => str_repeat('é', 1001)], Role::Core, 'why is longer than 1000 characters',
+            ['why' => str_repeat('é', 1001)], Role::Rule, 'why is longer than 1000 characters',
         ];
-        yield 'the longest core text' => [['text' => str_repeat('é', 2000)], Role::Core, null];
-        yield 'a longer core text' => [
-            ['text' => str_repeat('é', 2001)], Role::Core, 'text is longer than 2000 characters',
+        yield 'the longest rule text' => [['text' => str_repeat('é', 2000)], Role::Rule, null];
+        yield 'a longer rule text' => [
+            ['text' => str_repeat('é', 2001)], Role::Rule, 'text is longer than 2000 characters',
         ];
         yield 'the longest skill' => [[...$skill, 'text' => str_repeat('é', 30_000)], Role::Skill, null];
         yield 'a longer skill' => [

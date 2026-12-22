@@ -19,7 +19,7 @@ use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
 /**
- * A core memory or a skill is saved: a new memory or a change of one, as one action. It waits for the
+ * A rule or a skill is saved: a new memory or a change of one, as one action. It waits for the
  * owner's approval; what was approved before stays in force until then.
  */
 final readonly class SaveGuidance

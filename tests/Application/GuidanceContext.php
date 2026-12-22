@@ -53,24 +53,24 @@ final class GuidanceContext implements Context
         $this->theOwnerHasApproved($name);
     }
 
-    #[Given('/^the owner has saved the core memory "([^"]*)"$/')]
-    public function theOwnerHasSavedTheCoreMemory(string $name): void
+    #[Given('/^the owner has saved the rule "([^"]*)"$/')]
+    public function theOwnerHasSavedTheRule(string $name): void
     {
-        $this->saved(new GuidanceToSave(new By(Maker::Owner), Role::Core, null, $name, null, null, null, null));
+        $this->saved(new GuidanceToSave(new By(Maker::Owner), Role::Rule, null, $name, null, null, null, null));
     }
 
-    #[Given('/^the owner has saved the core memory "([^"]*)" that says (\d+) characters$/')]
-    public function theOwnerHasSavedACoreMemoryOf(string $name, int $length): void
+    #[Given('/^the owner has saved the rule "([^"]*)" that says (\d+) characters$/')]
+    public function theOwnerHasSavedARuleOf(string $name, int $length): void
     {
         $text = str_repeat('x', max(1, $length));
-        $this->saved(new GuidanceToSave(new By(Maker::Owner), Role::Core, null, $name, null, null, $text, null));
+        $this->saved(new GuidanceToSave(new By(Maker::Owner), Role::Rule, null, $name, null, null, $text, null));
     }
 
-    #[Given('/^(\d+) core memories of (\d+) characters are in force$/')]
-    public function coreMemoriesAreInForce(int $count, int $length): void
+    #[Given('/^(\d+) rules of (\d+) characters are in force$/')]
+    public function rulesAreInForce(int $count, int $length): void
     {
         for ($i = 0; $i < $count; ++$i) {
-            $this->theOwnerHasSavedACoreMemoryOf("{$i}", $length - 1);
+            $this->theOwnerHasSavedARuleOf("{$i}", $length - 1);
             $this->theOwnerHasApproved("{$i}");
         }
     }
@@ -121,11 +121,11 @@ final class GuidanceContext implements Context
         Assert::isInstanceOf($changed, Recorded::class, 'Setting up failed: ' . print_r($changed, true));
     }
 
-    #[Then('/^the (skill|core memory) "([^"]*)" waits for (the owner|nothing), with (?:nothing|"([^"]*)") in force$/')]
+    #[Then('/^the (skill|rule) "([^"]*)" waits for (the owner|nothing), with (?:nothing|"([^"]*)") in force$/')]
     public function itWaits(string $role, string $name, string $for, string $inForce = ''): void
     {
         $listed = $this->listed($name);
-        Assert::same($listed->guidance->role, $role === 'skill' ? Role::Skill : Role::Core);
+        Assert::same($listed->guidance->role, $role === 'skill' ? Role::Skill : Role::Rule);
         Assert::same($listed->waits(), $for === 'the owner');
         Assert::same($listed->guidance->approved->text ?? '', $inForce);
     }
