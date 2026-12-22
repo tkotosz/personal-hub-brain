@@ -40,7 +40,7 @@ final readonly class SaveBrainGuidanceMutation
         $input = Arguments::input($args);
         $saved = $this->pipelines->run(SaveGuidance::class, new GuidanceToSave(
             $this->caller->by($client, null, null),
-            Role::from(Arguments::enum($input, 'role') ?? ''),
+            Arguments::role(Arguments::string($input, 'role')) ?? Role::Rule,
             Arguments::string($input, 'memoryId'),
             Arguments::string($input, 'name'),
             Arguments::string($input, 'appliesWhen'),

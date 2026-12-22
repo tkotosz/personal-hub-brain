@@ -20,7 +20,7 @@ final readonly class GuidanceText
 {
     public const int LONGEST_NAME = 100;
     public const int LONGEST_FIELD = 1_000;
-    public const int LONGEST_CORE = 2_000;
+    public const int LONGEST_RULE = 2_000;
     public const int LONGEST_SKILL = 30_000;
 
     private function __construct(

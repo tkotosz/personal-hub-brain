@@ -1,13 +1,13 @@
 Feature: Approve guidance
   In order to have Claude follow only what I agreed to
   As the owner
-  I want to put a core memory or a skill in force
+  I want to put a rule or a skill in force
 
   Rules:
     - Only the owner approves: Claude, an automation and the brain itself are refused.
     - What is approved is the text the owner read: when the memory says something else by now, nothing is approved.
     - An approval is not an action of the change log, so no undo changes what is in force.
-    - The core memories in force are at most 20,000 characters together.
+    - The rules in force are at most 20,000 characters together.
     - No two skills have the same name, whatever way a memory got its name.
 
   Background:
@@ -48,11 +48,11 @@ Feature: Approve guidance
     When the owner undoes the last action
     Then the skill "tea" stays with "Use cold water." in force
 
-  Scenario: The core memories would be too long together
-    Given 10 core memories of 1990 characters are in force
-    And the owner has saved the core memory "One more" that says 1000 characters
+  Scenario: The rules would be too long together
+    Given 10 rules of 1990 characters are in force
+    And the owner has saved the rule "One more" that says 1000 characters
     When the owner approves what "One more" says
-    Then it is refused: the core memories would be 20908 characters together, more than 20000
+    Then it is refused: the rules would be 20908 characters together, more than 20000
 
   Scenario: A memory renamed to another skill's name
     Given the skill "tea" for "making tea" that says "Warm the pot first." is in force

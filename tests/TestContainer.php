@@ -16,6 +16,7 @@ use App\Domain\Meaning\Embedder;
 use App\Domain\Meaning\MemoryVectors;
 use App\Domain\Meaning\TextModel;
 use App\Domain\Memory\MemoryStore;
+use App\Domain\Voting\VoteBook;
 use App\Infrastructure\Memory\InMemoryActionHistory;
 use App\Infrastructure\Memory\InMemoryAtomically;
 use App\Infrastructure\Memory\InMemoryCandidates;
@@ -26,6 +27,7 @@ use App\Infrastructure\Memory\InMemoryMemorySearch;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
 use App\Infrastructure\Memory\InMemoryMemoryVectors;
 use App\Infrastructure\Memory\InMemoryMemoryViews;
+use App\Infrastructure\Memory\InMemoryVoteBook;
 use App\Tests\Support\SettableClock;
 use App\Tests\Support\TestEmbedder;
 use App\Tests\Support\TestTextModel;
@@ -79,6 +81,7 @@ final class TestContainer
             InMemoryFilterRules::class => $rules,
             FilterRules::class => $rules,
             GuidanceBook::class => new InMemoryGuidanceBook($memories),
+            VoteBook::class => new InMemoryVoteBook($memories),
             // the time a scenario sets ("the time is ..."); the real time until it does
             SettableClock::class => $clock,
             ClockInterface::class => $clock,

@@ -51,7 +51,7 @@ final readonly class Guidance
         }
         $role = Role::tryFrom(is_string($row['role'] ?? null) ? $row['role'] : '');
         if ($role === null) {
-            return new InvalidValue('role', 'is not a role: core or skill');
+            return new InvalidValue('role', 'is not a role: rule or skill');
         }
         $askedBy = Row::maker($row, 'asked_by');
         if ($askedBy instanceof InvalidValue) {

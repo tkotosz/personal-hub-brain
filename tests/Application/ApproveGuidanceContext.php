@@ -6,8 +6,8 @@ namespace App\Tests\Application;
 
 use App\Application\ApproveGuidance\ApproveGuidance;
 use App\Application\ApproveGuidance\Data\GuidanceToApprove;
-use App\Application\ApproveGuidance\Error\CoreIsFull;
 use App\Application\ApproveGuidance\Error\TextChanged;
+use App\Application\ApproveGuidance\Error\TooManyRules;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\ListedGuidance;
 use App\Application\Shared\GuidanceTexts;
@@ -76,11 +76,11 @@ final class ApproveGuidanceContext implements Context
         Assert::same($refusal->memory->asString(), $this->named->ref($name));
     }
 
-    #[Then('/^it is refused: the core memories would be (\d+) characters together, more than (\d+)$/')]
-    public function theCoreIsFull(int $length, int $longest): void
+    #[Then('/^it is refused: the rules would be (\d+) characters together, more than (\d+)$/')]
+    public function thereAreTooManyRules(int $length, int $longest): void
     {
         $refusal = $this->lastResult->value;
-        Assert::isInstanceOf($refusal, CoreIsFull::class, print_r($refusal, true));
+        Assert::isInstanceOf($refusal, TooManyRules::class, print_r($refusal, true));
         Assert::same([$refusal->length, $refusal->longest], [$length, $longest]);
     }
 

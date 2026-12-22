@@ -168,6 +168,17 @@ final readonly class PostgresMemoryStore implements MemoryStore
         return $rows === [] ? null : PostgresRows::made(Link::fromRow($rows[0]));
     }
 
+    public function linksFrom(MemoryRef $from, LinkType $type): array
+    {
+        $rows = $this->rows->read(
+            Table::Links,
+            'mind = ? AND from_id = ?::uuid AND type = ? ORDER BY memory_links.made_at, memory_links.id',
+            [$from->mind->value, $from->id->asString(), $type->value],
+        );
+
+        return array_map(static fn (array $row): Link => PostgresRows::made(Link::fromRow($row)), $rows);
+    }
+
     public function record(Action $action, array $changes): ?ChangedMeanwhile
     {
         try {

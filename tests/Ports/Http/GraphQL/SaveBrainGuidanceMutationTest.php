@@ -63,12 +63,12 @@ final class SaveBrainGuidanceMutationTest extends TestCase
         $stand = StandIn::giving(self::saved(null));
 
         GraphQLPort::send(
-            GraphQLPort::query(self::MUTATION, ['input' => ['role' => 'CORE']]),
+            GraphQLPort::query(self::MUTATION, ['input' => ['role' => 'RULE']]),
             [SaveGuidance::class => $stand],
         );
 
         self::assertEquals(
-            new GuidanceToSave(new By(Maker::Owner), Role::Core, null, null, null, null, null, null),
+            new GuidanceToSave(new By(Maker::Owner), Role::Rule, null, null, null, null, null, null),
             $stand->received(),
         );
     }
@@ -136,7 +136,7 @@ final class SaveBrainGuidanceMutationTest extends TestCase
     private static function answer(object $given): mixed
     {
         $json = Responses::json(GraphQLPort::send(
-            GraphQLPort::query(self::MUTATION, ['input' => ['role' => 'CORE']]),
+            GraphQLPort::query(self::MUTATION, ['input' => ['role' => 'RULE']]),
             [SaveGuidance::class => StandIn::giving($given)],
         ));
         self::assertIsArray($json);

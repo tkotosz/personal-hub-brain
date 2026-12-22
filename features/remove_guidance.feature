@@ -1,7 +1,7 @@
 Feature: Remove guidance
   In order to have Claude stop following something
   As the owner
-  I want to take a core memory or a skill out of force
+  I want to take a rule or a skill out of force
 
   Rules:
     - Only the owner removes: what is in force, or what waits.

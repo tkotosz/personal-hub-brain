@@ -1,7 +1,7 @@
 Feature: List guidance
   In order to know what Claude follows, and what waits for me
   As the owner or Claude
-  I want to list the core memories and skills
+  I want to list the rules and skills
 
   Rules:
     - All of them are listed, in force or waiting, the first asked for first.
@@ -12,14 +12,14 @@ Feature: List guidance
     Given the time is "2026-12-20T10:00:00Z"
     And the skill "tea" for "making tea" that says "Warm the pot first." is in force
     And the time is "2026-12-20T11:00:00Z"
-    And the owner has saved the core memory "The owner drinks tea"
+    And the owner has saved the rule "The owner drinks tea"
 
   Scenario: All of them
     When the owner lists the guidance
     Then the listed guidance is: tea, The owner drinks tea
 
   Scenario: One role
-    When the owner lists the core memories
+    When the owner lists the rules
     Then the listed guidance is: The owner drinks tea
 
   Scenario: A skill by the name it is in force under

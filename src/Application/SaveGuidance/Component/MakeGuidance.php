@@ -31,7 +31,7 @@ use Psr\Clock\ClockInterface;
 use RuntimeException;
 
 /**
- * The memory and its note as they will be, checked as what they are to be: a core memory or a skill. A
+ * The memory and its note as they will be, checked as what they are to be: a rule or a skill. A
  * new one is a note in Claude's mind. What is in force already stays in force until the owner approves.
  */
 final readonly class MakeGuidance

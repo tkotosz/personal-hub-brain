@@ -10,7 +10,7 @@ use App\Application\ListGuidance\Data\GuidanceToList;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The core memories and skills: what is in force, and what waits for the owner. */
+/** The rules and skills: what is in force, and what waits for the owner. */
 final readonly class ListGuidance
 {
     /** @return Pipeline<GuidanceToList, GuidanceList, BrokenPipe> */

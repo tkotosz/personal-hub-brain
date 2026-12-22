@@ -12,6 +12,7 @@ use App\Presentation\Http\GraphQL\Fields\AnswerBrainProposalMutation;
 use App\Presentation\Http\GraphQL\Fields\ApproveBrainGuidanceMutation;
 use App\Presentation\Http\GraphQL\Fields\AttachBrainFileMutation;
 use App\Presentation\Http\GraphQL\Fields\BrainActionsQuery;
+use App\Presentation\Http\GraphQL\Fields\BrainCoreQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainDryRunProposalQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainFilterRulesQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainGuidanceQuery;
@@ -22,6 +23,7 @@ use App\Presentation\Http\GraphQL\Fields\BrainReviewPileQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainSearchQuery;
 use App\Presentation\Http\GraphQL\Fields\ChangeBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\ChangeBrainNoteMutation;
+use App\Presentation\Http\GraphQL\Fields\CountBrainMemoryOpeningMutation;
 use App\Presentation\Http\GraphQL\Fields\CreateBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\DeleteBrainMemoryMutation;
 use App\Presentation\Http\GraphQL\Fields\LinkBrainMemoriesMutation;
@@ -38,6 +40,7 @@ use App\Presentation\Http\GraphQL\Fields\SaveBrainGuidanceMutation;
 use App\Presentation\Http\GraphQL\Fields\UndoBrainActionMutation;
 use App\Presentation\Http\GraphQL\Fields\UnlinkBrainMemoriesMutation;
 use App\Presentation\Http\GraphQL\Fields\UnmergeBrainMemoriesMutation;
+use App\Presentation\Http\GraphQL\Fields\VoteOnBrainMemoriesMutation;
 use Tkotosz\GraphQLFederation\Subgraph;
 
 use function Safe\file_get_contents;
@@ -87,6 +90,9 @@ final class AdminSubgraph
         private readonly SaveBrainGuidanceMutation $saveBrainGuidance,
         private readonly ApproveBrainGuidanceMutation $approveBrainGuidance,
         private readonly RemoveBrainGuidanceMutation $removeBrainGuidance,
+        private readonly BrainCoreQuery $brainCore,
+        private readonly VoteOnBrainMemoriesMutation $voteOnBrainMemories,
+        private readonly CountBrainMemoryOpeningMutation $countBrainMemoryOpening,
     ) {
     }
 
@@ -155,6 +161,11 @@ final class AdminSubgraph
                     => ($this->approveBrainGuidance)($args, self::client($context)),
                 'Mutation.removeBrainGuidance' => fn (mixed $root, array $args, mixed $context): array
                     => ($this->removeBrainGuidance)($args, self::client($context)),
+                'Query.brainCore' => fn (): array => ($this->brainCore)(),
+                'Mutation.voteOnBrainMemories' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->voteOnBrainMemories)($args, self::client($context)),
+                'Mutation.countBrainMemoryOpening' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->countBrainMemoryOpening)($args, self::client($context)),
             ],
         );
     }

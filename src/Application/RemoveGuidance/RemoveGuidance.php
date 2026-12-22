@@ -13,7 +13,7 @@ use App\Domain\Memory\InvalidValue;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The owner takes a core memory or a skill out of force, or refuses one that waits. */
+/** The owner takes a rule or a skill out of force, or refuses one that waits. */
 final readonly class RemoveGuidance
 {
     /** @return Pipeline<GuidanceToRemove, GuidanceRemoved, OnlyTheOwner|InvalidValue|NotFound|BrokenPipe> */

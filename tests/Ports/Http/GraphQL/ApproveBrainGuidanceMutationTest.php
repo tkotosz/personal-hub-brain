@@ -6,8 +6,8 @@ namespace App\Tests\Ports\Http\GraphQL;
 
 use App\Application\ApproveGuidance\ApproveGuidance;
 use App\Application\ApproveGuidance\Data\GuidanceToApprove;
-use App\Application\ApproveGuidance\Error\CoreIsFull;
 use App\Application\ApproveGuidance\Error\TextChanged;
+use App\Application\ApproveGuidance\Error\TooManyRules;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
@@ -87,9 +87,9 @@ final class ApproveBrainGuidanceMutationTest extends TestCase
         yield 'a name taken' => [
             new SkillNameTaken('tea', $memory), null, 'SKILL_NAME_TAKEN', "Another skill is called \"tea\": {$id}.",
         ];
-        yield 'too much core' => [
-            new CoreIsFull(20_001, 20_000), null, 'CORE_IS_FULL',
-            'The core memories would be 20001 characters together, at most 20000 are allowed: shorten or'
+        yield 'too many rules' => [
+            new TooManyRules(20_001, 20_000), null, 'TOO_MANY_RULES',
+            'The rules would be 20001 characters together, at most 20000 are allowed: shorten or'
                 . ' remove some first.',
         ];
     }

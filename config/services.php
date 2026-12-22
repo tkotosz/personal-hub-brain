@@ -20,6 +20,7 @@ use App\Domain\Meaning\Embedder;
 use App\Domain\Meaning\MemoryVectors;
 use App\Domain\Meaning\TextModel;
 use App\Domain\Memory\MemoryStore;
+use App\Domain\Voting\VoteBook;
 use App\Infrastructure\Embedder\E5Model;
 use App\Infrastructure\Embedder\HttpEmbedder;
 use App\Infrastructure\Events\CorrelationIdExtension;
@@ -34,6 +35,7 @@ use App\Infrastructure\Postgres\PostgresMemorySearch;
 use App\Infrastructure\Postgres\PostgresMemoryStore;
 use App\Infrastructure\Postgres\PostgresMemoryVectors;
 use App\Infrastructure\Postgres\PostgresMemoryViews;
+use App\Infrastructure\Postgres\PostgresVoteBook;
 use App\Presentation\Cli\Cli;
 use App\Presentation\Http\Api;
 use App\Presentation\Http\Middleware;
@@ -102,6 +104,8 @@ return [
     FilterRules::class => PostgresFilterRules::class,
     // which memories guide Claude, with the text the owner approved
     GuidanceBook::class => PostgresGuidanceBook::class,
+    // the votes on memories, which decide the core
+    VoteBook::class => PostgresVoteBook::class,
     // what an answer remembers: a filter rule, by the caller
     RememberAnswer::class => RememberAsFilterRule::class,
     // the intake's classifiers, in the order they decide: the first that decides wins

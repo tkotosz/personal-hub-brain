@@ -7,12 +7,12 @@ namespace App\Domain\Guidance;
 /** How a memory guides Claude: read at the start of every conversation, or read when its work comes up. */
 enum Role: string
 {
-    case Core = 'core';
+    case Rule = 'rule';
     case Skill = 'skill';
 
     /** How long the text of one may be, in characters. */
     public function longestText(): int
     {
-        return $this === self::Core ? GuidanceText::LONGEST_CORE : GuidanceText::LONGEST_SKILL;
+        return $this === self::Rule ? GuidanceText::LONGEST_RULE : GuidanceText::LONGEST_SKILL;
     }
 }

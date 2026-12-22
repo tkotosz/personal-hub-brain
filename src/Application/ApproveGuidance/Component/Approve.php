@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Application\ApproveGuidance\Component;
 
 use App\Application\ApproveGuidance\Data\GuidanceToApprove;
-use App\Application\ApproveGuidance\Error\CoreIsFull;
 use App\Application\ApproveGuidance\Error\TextChanged;
+use App\Application\ApproveGuidance\Error\TooManyRules;
 use App\Application\Shared\Data\ListedGuidance;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
@@ -27,8 +27,8 @@ use RuntimeException;
 /** The text the owner read put in force, in place of the one before; every rule for its role checked again. */
 final readonly class Approve
 {
-    /** How long the core memories in force may be together, in characters. */
-    public const int LONGEST_CORE_TOGETHER = 20_000;
+    /** How long the rules in force may be together, in characters. */
+    public const int LONGEST_RULES_TOGETHER = 20_000;
 
     public function __construct(
         private Memories $memories,
@@ -41,7 +41,7 @@ final readonly class Approve
     /** @throws RuntimeException the store is down */
     public function __invoke(
         GuidanceToApprove $approve,
-    ): ListedGuidance|OnlyTheOwner|InvalidValue|NotFound|MemoryIsDeleted|TextChanged|SkillNameTaken|CoreIsFull {
+    ): ListedGuidance|OnlyTheOwner|InvalidValue|NotFound|MemoryIsDeleted|TextChanged|SkillNameTaken|TooManyRules {
         if ($approve->by->maker !== Maker::Owner) {
             return new OnlyTheOwner();
         }
@@ -59,7 +59,7 @@ final readonly class Approve
         }
         $refused = $text->problemAs($guidance->role) ?? match ($guidance->role) {
             Role::Skill => $this->nameTaken($text, $memory->ref),
-            Role::Core => $this->tooMuch($text, $memory->ref),
+            Role::Rule => $this->tooMuch($text, $memory->ref),
         };
         if ($refused !== null) {
             return $refused;
@@ -79,15 +79,15 @@ final readonly class Approve
     }
 
     /** @throws RuntimeException the store is down */
-    private function tooMuch(GuidanceText $text, MemoryRef $memory): ?CoreIsFull
+    private function tooMuch(GuidanceText $text, MemoryRef $memory): ?TooManyRules
     {
         $length = $text->length();
         foreach ($this->texts->all() as $other) {
-            if ($other->guidance->role === Role::Core && !$other->guidance->memory->equals($memory)) {
+            if ($other->guidance->role === Role::Rule && !$other->guidance->memory->equals($memory)) {
                 $length += $other->guidance->approved?->length() ?? 0;
             }
         }
 
-        return $length > self::LONGEST_CORE_TOGETHER ? new CoreIsFull($length, self::LONGEST_CORE_TOGETHER) : null;
+        return $length > self::LONGEST_RULES_TOGETHER ? new TooManyRules($length, self::LONGEST_RULES_TOGETHER) : null;
     }
 }

@@ -32,6 +32,17 @@ final class BrainGuidanceQueryTest extends TestCase
         self::assertEquals(new GuidanceToList(Role::Skill, 'tea'), $stand->received());
     }
 
+    public function testARuleIsAskedByItsNameOrByItsEarlierOne(): void
+    {
+        foreach (['RULE', 'CORE'] as $role) {
+            $stand = StandIn::giving(new GuidanceList([]));
+
+            GraphQLPort::send(GraphQLPort::query(self::QUERY, ['role' => $role]), [ListGuidance::class => $stand]);
+
+            self::assertEquals(new GuidanceToList(Role::Rule, null), $stand->received(), $role);
+        }
+    }
+
     public function testWithoutThemAllOfItIsAsked(): void
     {
         $stand = StandIn::giving(new GuidanceList([]));
