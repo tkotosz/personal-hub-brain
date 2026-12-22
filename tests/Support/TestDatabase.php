@@ -42,6 +42,19 @@ final class TestDatabase
         return $pdo;
     }
 
+    /** Another connection to the same database and schema, for what two transactions do to each other. */
+    public static function connection(): PDO
+    {
+        $url = getenv('TEST_DATABASE_URL');
+        if (!is_string($url) || $url === '') {
+            TestCase::markTestSkipped('No PostgreSQL: set TEST_DATABASE_URL');
+        }
+        $pdo = Connection::fromUrl($url);
+        $pdo->exec(sprintf('SET search_path TO %s, public', self::SCHEMA));
+
+        return $pdo;
+    }
+
     /** The PostgreSQL memory store on this database, announcing into its outbox table. */
     public static function store(PDO $pdo, ?PostgresRows $rows = null): PostgresMemoryStore
     {

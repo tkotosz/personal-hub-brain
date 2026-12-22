@@ -7,6 +7,7 @@ namespace App\Tests;
 use App\Application\GetMemory\ReadModel\MemoryViews;
 use App\Application\RecentActions\ReadModel\ActionHistory;
 use App\Application\SearchMemories\ReadModel\MemorySearch;
+use App\Domain\Intake\Atomically;
 use App\Domain\Intake\Candidates;
 use App\Domain\Intake\FilterRules;
 use App\Domain\Meaning\Embedder;
@@ -14,6 +15,7 @@ use App\Domain\Meaning\MemoryVectors;
 use App\Domain\Meaning\TextModel;
 use App\Domain\Memory\MemoryStore;
 use App\Infrastructure\Memory\InMemoryActionHistory;
+use App\Infrastructure\Memory\InMemoryAtomically;
 use App\Infrastructure\Memory\InMemoryCandidates;
 use App\Infrastructure\Memory\InMemoryFilterRules;
 use App\Infrastructure\Memory\InMemoryMemorySearch;
@@ -68,6 +70,7 @@ final class TestContainer
             MemoryVectors::class => new InMemoryMemoryVectors($memories),
             InMemoryCandidates::class => $candidates,
             Candidates::class => $candidates,
+            Atomically::class => new InMemoryAtomically(),
             InMemoryFilterRules::class => $rules,
             FilterRules::class => $rules,
             // the time a scenario sets ("the time is ..."); the real time until it does

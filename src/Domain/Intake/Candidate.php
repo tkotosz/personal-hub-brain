@@ -64,6 +64,12 @@ final readonly class Candidate
         );
     }
 
+    /** Whether this one arrived before the other: by the moment, then by id. */
+    public function arrivedBefore(self $other): bool
+    {
+        return ($this->arrivedAt <=> $other->arrivedAt ?: strcmp($this->id->asString(), $other->id->asString())) < 0;
+    }
+
     /** Decided and carried out, by that action when it wrote anything; its text (a mail's body) is dropped. */
     public function decided(Decision $decision, DateTimeImmutable $now, ?Id $action, ?Id $memory): self
     {

@@ -116,6 +116,13 @@ final readonly class PostgresMemoryStore implements MemoryStore
         return $rows === [] ? null : PostgresRows::made(Reference::fromRow($rows[0]));
     }
 
+    public function referenceIn(Mind $mind, string $address): ?Reference
+    {
+        $rows = $this->rows->read(Table::References, 'mind = ? AND address = ?', [$mind->value, $address]);
+
+        return $rows === [] ? null : PostgresRows::made(Reference::fromRow($rows[0]));
+    }
+
     public function referencesOf(MemoryRef $memory): array
     {
         $rows = $this->rows->read(Table::References, 'mind = ? AND memory_id = ?::uuid ORDER BY added_at, id', [

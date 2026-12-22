@@ -188,11 +188,14 @@ final readonly class MakeCandidate
             return new InvalidValue('aliases', 'is not a list of text');
         }
         $aliases = [];
+        $seen = [];
         foreach ($value as $alias) {
             if (!is_string($alias)) {
                 return new InvalidValue('aliases', 'is not a list of text');
             }
-            if (trim($alias) !== '' && !in_array(trim($alias), $aliases, true)) {
+            // one spelling of a name is kept: the database holds a name once in any case
+            if (trim($alias) !== '' && !in_array(mb_strtolower(trim($alias)), $seen, true)) {
+                $seen[] = mb_strtolower(trim($alias));
                 $aliases[] = trim($alias);
             }
         }

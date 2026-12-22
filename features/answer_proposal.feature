@@ -70,6 +70,13 @@ Feature: Answer a proposal
     Then the answer says the proposal "p-1" is decided keep
     And the filter rules are: keep mail from @example.com with "invoice" in the subject
 
+  Scenario: A long subject still remembers its rule
+    Given "mail" has proposed the mail "m-5" as "p-5" titled "Quarterly water meter reading report for the flat on the second floor of the old building near the market square, sent every three months to all the owners and tenants together" from "reports@example.com"
+    And the intake processes the waiting candidates
+    When the owner answers the proposal "p-5" with the choice 0, remembering the sender for subjects holding "Quarterly water meter reading report for the flat on the second floor of the old building near the market square, sent every three months to all the owners and tenants together"
+    Then the answer says the proposal "p-5" is decided keep
+    And the answer remembers a rule and settled 0
+
   Scenario: Remembering the answer to something that is not a mail is refused
     Given the memory holding "hub://activities/ride-1" is called "Morning ride" in this scenario
     And "Morning ride" has been deleted

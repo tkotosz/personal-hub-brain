@@ -76,6 +76,14 @@ final readonly class Answer
             $choice->because("answered by {$answer->by->maker->value}"),
             $by,
         );
+        if ($after === null) {
+            // decided by someone else since it was read
+            $now = $this->candidates->byProposalId($answer->proposalId);
+
+            return $now === null
+                ? new NotFound('proposal', $answer->proposalId)
+                : new NotHeld($answer->proposalId, $now->state);
+        }
         $remembered = $remember === null
             ? new Remembered(null, 0)
             : $this->remember->remember($after, $choice->outcome === Outcome::Keep, $remember, $subject, $answer->by);

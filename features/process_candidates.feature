@@ -8,11 +8,15 @@ Feature: Process candidates
     - A memory already holds the record's reference: the memory is updated, or the reference is marked gone when the service deleted the record (the memory is kept).
     - Only the kind's leading service (the activities service, for activities) changes the memory's fields; any service refreshes its reference's small copy and adds its aliases.
     - The title follows the leading service only when the service's own title changed since the reference's small copy, so a rename made in the brain stays until the service renames it again.
-    - A deletion of a record no memory holds is forgotten. A record whose memory was deleted waits for an answer.
+    - Only the owner's memories are followed: a reference held in Claude's mind is not the owner's.
+    - A deletion of a record no memory holds is forgotten. A record whose memory was deleted waits for an answer, with forget as the only choice: the deleted memory still holds the record's reference, so keeping must wait until the memory is restored.
     - Otherwise the owner's filter rules decide, the narrowest that applies, then the oldest: by service and kind, for mail by sender (an address, or every address at a host and the hosts below it) and a part of the subject.
     - Then the code's own rule: every activity the activities service proposes is kept.
     - When nothing decides, the candidate is held, with keep and forget as the choices.
-    - A newer proposal of a record settles its older held one, forgotten as superseded.
+    - A newer proposal of a record settles its older held one, forgotten as superseded. A proposal that arrived before one of its record that is held or decided already is itself forgotten as superseded, whatever order they are processed in.
+    - A name is held once in any case: aliases that differ only in case are kept once.
+    - A proposal without a title leaves the reference's earlier title in its small copy, so the owner's rename stays until the service renames the record.
+    - A rule added settles every held proposal of its service, however many are held, a page at a time.
     - A candidate carried out is one action by the system, with the decision's reasons, in the context of its proposal; an update that changes nothing records none.
     - A candidate that can't be carried out fails, with why, and the others go on.
     - A decided candidate keeps no text: the memory holds it. A mail forgotten more than 30 days ago is reduced to its reference, once.
@@ -57,6 +61,18 @@ Feature: Process candidates
     Given "activities" has proposed the activity "ride-1" as "p-3" titled "Val Thorens, the last day"
     When the intake processes the waiting candidates
     Then the memory holding "hub://activities/ride-1" is called "Val Thorens, the last day"
+
+  Scenario: An update without a title keeps the service's title, so the owner's rename still stays
+    Given "activities" has proposed the activity "ride-1" as "p-1" titled "Les 3 Vallees Ski"
+    And the intake processes the waiting candidates
+    And the memory holding "hub://activities/ride-1" is called "Les 3 Vallees Ski" in this scenario
+    And the system renames "Les 3 Vallees Ski" to "Val Thorens day 3"
+    And "activities" has proposed the activity "ride-1" as "p-2" without a title
+    And the intake processes the waiting candidates
+    And the reference "hub://activities/ride-1" keeps the small copy {"sport": "cycling", "title": "Les 3 Vallees Ski"}
+    And "activities" has proposed the activity "ride-1" as "p-3" titled "Les 3 Vallees Ski", 30000 meters long
+    When the intake processes the waiting candidates
+    Then the memory holding "hub://activities/ride-1" is called "Val Thorens day 3"
 
   Scenario: An update that changes nothing records nothing
     Given "activities" has proposed the activity "ride-1" as "p-1" titled "Morning ride"
@@ -113,7 +129,66 @@ Feature: Process candidates
     And "activities" has proposed the activity "ride-1" as "p-2" titled "Morning ride again"
     When the intake processes the waiting candidates
     Then the intake says "1 in: 1 held"
-    And the proposal "p-2" is held: the memory holding hub://activities/ride-1 was deleted, with the choices keep, forget
+    And the proposal "p-2" is held: the memory holding hub://activities/ride-1 was deleted: restore it to follow the record again, with the choices forget
+
+  Scenario: A reference held in Claude's mind is not followed
+    Given Claude has a note called "Ride notes"
+    And "Ride notes" has the reference "hub://activities/ride-1"
+    And "activities" has proposed the activity "ride-1" as "p-1" titled "Morning ride"
+    When the intake processes the waiting candidates
+    Then the intake says "1 in: 1 kept"
+    And the proposal "p-1" is decided keep: every activity is kept
+    And the owner's mind has a memory called "Morning ride" holding "hub://activities/ride-1"
+
+  Scenario: Aliases that differ only in case are kept once
+    Given "activities" has proposed the activity "ride-1" as "p-1" titled "Morning ride" with the aliases "Ride" and "ride"
+    When the intake processes the waiting candidates
+    Then the intake says "1 in: 1 kept"
+    And the memory holding "hub://activities/ride-1" has 1 alias
+
+  Scenario: A kept proposal stored with aliases that differ only in case does not fail
+    Given "activities" has the proposal "p-1" of the activity "ride-1" stored with the aliases "Ride" and "ride"
+    When the intake processes the waiting candidates
+    Then the intake says "1 in: 1 kept"
+    And the memory holding "hub://activities/ride-1" has 1 alias
+
+  Scenario: An updating proposal stored with aliases that differ only in case does not fail
+    Given "activities" has proposed the activity "ride-1" as "p-1" titled "Morning ride"
+    And the intake processes the waiting candidates
+    And "activities" has the proposal "p-2" of the activity "ride-1" stored with the aliases "Ride" and "ride"
+    When the intake processes the waiting candidates
+    Then the intake says "1 in: 1 updated"
+    And the memory holding "hub://activities/ride-1" has 1 alias
+
+  Scenario: An older proposal processed after a newer held one is forgotten, not the newer one
+    Given "mail" has proposed the mail "m-1" as "p-1" titled "Draft" from "ada@example.com"
+    And "mail" has proposed the mail "m-1" as "p-2" titled "Final" from "ada@example.com"
+    When the brain handles the received proposal "p-2"
+    And the brain handles the received proposal "p-1"
+    Then the proposal "p-1" is decided forget: superseded by the newer proposal p-2
+    And the proposal "p-2" is held: no filter rule applies, with the choices keep, forget
+
+  Scenario: An older proposal processed after a newer decided one is forgotten
+    Given the owner has the rule "invoices are kept" to keep mail from "ada@example.com"
+    And "mail" has proposed the mail "m-1" as "p-1" titled "Draft" from "ada@example.com"
+    And "mail" has proposed the mail "m-1" as "p-2" titled "Final" from "ada@example.com"
+    When the brain handles the received proposal "p-2"
+    And the brain handles the received proposal "p-1"
+    Then the proposal "p-2" is decided keep: invoices are kept
+    And the proposal "p-1" is decided forget: superseded by the newer proposal p-2
+    And there is a mail "Final" made by the system, proposed by mail, holding "hub://mail/m-1"
+
+  Scenario: A rule added settles every held proposal of its service, page by page
+    Given "mail" has proposed the mail "m-1" as "p-1" titled "One" from "a@example.com"
+    And "mail" has proposed the mail "m-2" as "p-2" titled "Two" from "b@example.com"
+    And "mail" has proposed the mail "m-3" as "p-3" titled "Three" from "c@example.com"
+    And "mail" has proposed the mail "m-4" as "p-4" titled "Four" from "d@example.com"
+    And "mail" has proposed the mail "m-5" as "p-5" titled "Five" from "e@example.com"
+    And the intake processes the waiting candidates
+    And the owner has the rule "five is kept" to keep mail from "e@example.com"
+    When the intake settles the held candidates of "mail", 2 at a time
+    Then the intake says "1 in: 1 kept"
+    And the proposal "p-5" is decided keep: five is kept
 
   Scenario: A mail no rule covers is held with keep and forget
     Given "mail" has proposed the mail "m-1" as "p-1" titled "Your invoice" from "billing@example.com"

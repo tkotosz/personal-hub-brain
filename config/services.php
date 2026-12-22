@@ -11,6 +11,7 @@ use App\Application\Intake\Classifiers;
 use App\Application\Intake\KnownReference;
 use App\Application\RecentActions\ReadModel\ActionHistory;
 use App\Application\SearchMemories\ReadModel\MemorySearch;
+use App\Domain\Intake\Atomically;
 use App\Domain\Intake\Candidates;
 use App\Domain\Intake\FilterRules;
 use App\Domain\Meaning\Embedder;
@@ -22,6 +23,7 @@ use App\Infrastructure\Embedder\HttpEmbedder;
 use App\Infrastructure\Events\CorrelationIdExtension;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresActionHistory;
+use App\Infrastructure\Postgres\PostgresAtomically;
 use App\Infrastructure\Postgres\PostgresCandidates;
 use App\Infrastructure\Postgres\PostgresFilterRules;
 use App\Infrastructure\Postgres\PostgresMemorySearch;
@@ -88,6 +90,8 @@ return [
     MemoryVectors::class => PostgresMemoryVectors::class,
     // what hub services propose, waiting for the intake
     Candidates::class => PostgresCandidates::class,
+    // a decision's memory write and its candidate's new state, in one transaction
+    Atomically::class => PostgresAtomically::class,
     ClockInterface::class => SystemClock::class,
     // the owner's filter rules, in the change log's tables
     FilterRules::class => PostgresFilterRules::class,

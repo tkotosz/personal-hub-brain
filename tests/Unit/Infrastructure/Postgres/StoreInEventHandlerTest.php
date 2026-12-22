@@ -8,7 +8,10 @@ use App\Domain\ChangeLog\Action;
 use App\Domain\ChangeLog\RowChange;
 use App\Domain\ChangeLog\Table;
 use App\Domain\Memory\Maker;
+use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\MemoryStore;
+use App\Domain\Memory\Mind;
+use App\Infrastructure\Postgres\PostgresAtomically;
 use App\Presentation\Events\Subscriptions;
 use App\Tests\Support\TestDatabase;
 use App\Tests\Support\TestRows;
@@ -82,6 +85,45 @@ final class StoreInEventHandlerTest extends TestCase
 
         self::assertSame([], TestDatabase::outbox($this->pdo));
         self::assertSame(0, self::rowsIn($this->pdo, 'SELECT count(*) FROM memories'));
+    }
+
+    public function testAFailedWriteIsUndoneAloneAndTheHandlersTransactionGoesOn(): void
+    {
+        $store = TestDatabase::store($this->pdo);
+        $atomically = new PostgresAtomically($this->pdo);
+        $memory = TestRows::id('01a20e66-74dc-7c08-bbe1-507e47e85ecc');
+        $other = TestRows::id('01a20e66-74dc-7c08-bbe1-507e47e85ece');
+        $ref = new MemoryRef(Mind::Owner, $memory);
+        // two names that differ only in case: the database holds a name once in any case
+        $names = [
+            RowChange::add(Table::Aliases, TestRows::alias($store->nextId(), $ref, ['alias' => 'Ride'])),
+            RowChange::add(Table::Aliases, TestRows::alias($store->nextId(), $ref, ['alias' => 'ride'])),
+        ];
+
+        $ran = new Deduplication($this->pdo)->once(
+            Subscriptions::QUEUE,
+            self::reindex('e3'),
+            static function () use ($store, $atomically, $memory, $other, $names): void {
+                try {
+                    $atomically->run(static fn (): mixed => $store->record(
+                        self::action($store),
+                        [RowChange::add(Table::Memories, TestRows::memory($memory)), ...$names],
+                    ));
+                    self::fail('The write should have failed');
+                } catch (RuntimeException) {
+                    // the failure is handled: the transaction is still usable
+                }
+                $store->record(self::action($store), [RowChange::add(Table::Memories, TestRows::memory($other))]);
+            },
+        );
+
+        self::assertTrue($ran);
+        self::assertSame(1, self::rowsIn($this->pdo, 'SELECT count(*) FROM memories'));
+        self::assertSame(
+            1,
+            self::rowsIn($this->pdo, "SELECT count(*) FROM memories WHERE id = '{$other->asString()}'"),
+            'only the write after the failed one is kept',
+        );
     }
 
     private static function reindex(string $id): CloudEvent

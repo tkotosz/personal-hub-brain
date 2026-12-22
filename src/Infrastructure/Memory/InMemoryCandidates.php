@@ -55,6 +55,31 @@ final class InMemoryCandidates implements Candidates
         $this->candidates[$candidate->id->asString()] = $candidate;
     }
 
+    public function claim(Candidate $candidate): bool
+    {
+        $stored = $this->candidates[$candidate->id->asString()] ?? null;
+
+        return $stored !== null && $stored->state === $candidate->state;
+    }
+
+    public function newerOf(Candidate $candidate): ?Candidate
+    {
+        $newest = null;
+        foreach ($this->candidates as $other) {
+            if (
+                $other->service === $candidate->service
+                && $other->recordId === $candidate->recordId
+                && ($other->state === CandidateState::Held || $other->state === CandidateState::Decided)
+                && $candidate->arrivedBefore($other)
+                && ($newest === null || $newest->arrivedBefore($other))
+            ) {
+                $newest = $other;
+            }
+        }
+
+        return $newest;
+    }
+
     public function byProposalId(string $proposalId): ?Candidate
     {
         foreach ($this->candidates as $candidate) {

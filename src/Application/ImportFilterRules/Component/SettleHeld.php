@@ -30,7 +30,7 @@ final readonly class SettleHeld
                 $recorded->rules,
             ));
             foreach ($services as $service) {
-                $run = $this->intake->settleHeld($service, Intake::MOST_HELD);
+                $run = $this->intake->settleHeld($service, Intake::SETTLE_PAGE);
                 $settled += $run->in - $run->failed();
             }
         }
