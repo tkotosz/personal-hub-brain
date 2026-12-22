@@ -8,6 +8,7 @@ use App\Tests\Application\AddNoteContext;
 use App\Tests\Application\AddReferenceContext;
 use App\Tests\Application\AnnouncementsContext;
 use App\Tests\Application\AnswerProposalContext;
+use App\Tests\Application\ApproveGuidanceContext;
 use App\Tests\Application\AttachFileContext;
 use App\Tests\Application\ChangeLogContext;
 use App\Tests\Application\ChangeMemoryContext;
@@ -20,11 +21,13 @@ use App\Tests\Application\EmbedMemoriesContext;
 use App\Tests\Application\EmbedTextContext;
 use App\Tests\Application\FilterRulesContext;
 use App\Tests\Application\GetMemoryContext;
+use App\Tests\Application\GuidanceContext;
 use App\Tests\Application\ImportFilterRulesContext;
 use App\Tests\Application\ImportMemoriesContext;
 use App\Tests\Application\IntakeContext;
 use App\Tests\Application\LinkMemoriesContext;
 use App\Tests\Application\ListFilterRulesContext;
+use App\Tests\Application\ListGuidanceContext;
 use App\Tests\Application\MarkReferenceContext;
 use App\Tests\Application\MeaningContext;
 use App\Tests\Application\MemoriesContext;
@@ -38,11 +41,13 @@ use App\Tests\Application\RecentActionsContext;
 use App\Tests\Application\RefusalsContext;
 use App\Tests\Application\RemoveAliasContext;
 use App\Tests\Application\RemoveFilterRuleContext;
+use App\Tests\Application\RemoveGuidanceContext;
 use App\Tests\Application\RemoveNoteContext;
 use App\Tests\Application\RemoveReferenceContext;
 use App\Tests\Application\ResendSearchDocumentsContext;
 use App\Tests\Application\RestoreMemoryContext;
 use App\Tests\Application\ReviewPileContext;
+use App\Tests\Application\SaveGuidanceContext;
 use App\Tests\Application\SearchMemoriesContext;
 use App\Tests\Application\UndoActionContext;
 use App\Tests\Application\UnlinkMemoriesContext;
@@ -69,6 +74,7 @@ return new Config()->withProfile(
             RefusalsContext::class,
             IntakeContext::class,
             MeaningContext::class,
+            GuidanceContext::class,
             // one per use case
             CreateMemoryContext::class,
             GetMemoryContext::class,
@@ -110,6 +116,10 @@ return new Config()->withProfile(
             EmbedTextContext::class,
             EmbedMemoriesContext::class,
             EmbedAllAgainContext::class,
+            SaveGuidanceContext::class,
+            ApproveGuidanceContext::class,
+            RemoveGuidanceContext::class,
+            ListGuidanceContext::class,
         ),
     ),
 );

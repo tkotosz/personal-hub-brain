@@ -245,6 +245,31 @@ exactly as a real proposal, then says what the intake would decide now: `UPDATE`
 is kept, announced or recorded. Use it to try a filter rule or a kind of record before real ones
 arrive.
 
+### Guidance for Claude
+
+A memory can guide Claude, in one of two roles:
+
+- `CORE`: read at the start of every conversation. Its text is at most 2,000 characters; all core
+  memories in force are at most 20,000 together.
+- `SKILL`: listed with when it is used (`appliesWhen`), read when that work comes up. Its text is at
+  most 30,000 characters. No two skills have the same name.
+
+It stays an ordinary memory: the title is its name, its notes (oldest first) are its text, and every
+change of it is in the change log. Which memories guide, and in which words, is kept apart, in the
+`guidance` table:
+
+- `saveBrainGuidance` makes a memory (a note in Claude's mind) or changes one, and it waits.
+- `approveBrainGuidance` keeps a copy of the text the owner read, named by its `digest`. Only that copy
+  (`inForce`) is to be followed. When the memory changes later, by any mutation, the copy stays in force
+  and `waits` is true until the owner approves the new text.
+- `removeBrainGuidance` takes it out of force, or refuses one that waits. The memory stays.
+- `brainGuidance` lists all of it. Guidance whose memory is deleted is left out.
+
+Only the owner approves and removes: those two mutations take the owner for granted only when the
+gateway names `admin-app` as the client, and refuse an unknown one (`ONLY_THE_OWNER`). They are not
+actions of the change log, so no undo changes what is in force. What services propose (the intake) never
+becomes guidance.
+
 ## Tools for Claude
 
 The tool file `mcp-tools/admin.graphql` is served at `/mcp-tools/admin.graphql`. Each tool is one
@@ -272,10 +297,12 @@ admin operation, named `brain_…`:
 - `brain_answer_proposal`: answers a held proposal with one of its choices.
 - `brain_dry_run_proposal`: says what the intake would decide, writing nothing.
 - `brain_filter_rules`, `brain_add_filter_rule`, `brain_remove_filter_rule`: the owner's filter rules.
+- `brain_guidance`, `brain_save_guidance`: what guides Claude; saving waits for the owner's approval.
 
 `tests/Ports/Http/Operations/McpToolsTest.php` checks the file against the schema: each operation
 is one `brain_` tool with a description, and every query and mutation field of the schema is used
-by a tool. A field without a tool fails the test; add the tool in the same change.
+by a tool. A field without a tool fails the test; add the tool in the same change. Two have none on
+purpose, checked too: `approveBrainGuidance` and `removeBrainGuidance` are the owner's alone.
 
 ## Events
 

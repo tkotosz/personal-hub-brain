@@ -11,6 +11,7 @@ use App\Application\Intake\Classifiers;
 use App\Application\Intake\KnownReference;
 use App\Application\RecentActions\ReadModel\ActionHistory;
 use App\Application\SearchMemories\ReadModel\MemorySearch;
+use App\Domain\Guidance\GuidanceBook;
 use App\Domain\Intake\Atomically;
 use App\Domain\Intake\Candidates;
 use App\Domain\Intake\FilterRules;
@@ -26,6 +27,7 @@ use App\Infrastructure\Postgres\PostgresActionHistory;
 use App\Infrastructure\Postgres\PostgresAtomically;
 use App\Infrastructure\Postgres\PostgresCandidates;
 use App\Infrastructure\Postgres\PostgresFilterRules;
+use App\Infrastructure\Postgres\PostgresGuidanceBook;
 use App\Infrastructure\Postgres\PostgresMemorySearch;
 use App\Infrastructure\Postgres\PostgresMemoryStore;
 use App\Infrastructure\Postgres\PostgresMemoryVectors;
@@ -95,6 +97,8 @@ return [
     ClockInterface::class => SystemClock::class,
     // the owner's filter rules, in the change log's tables
     FilterRules::class => PostgresFilterRules::class,
+    // which memories guide Claude, with the text the owner approved
+    GuidanceBook::class => PostgresGuidanceBook::class,
     // what an answer remembers: a filter rule, by the caller
     RememberAnswer::class => RememberAsFilterRule::class,
     // the intake's classifiers, in the order they decide: the first that decides wins
