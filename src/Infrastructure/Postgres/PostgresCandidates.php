@@ -164,7 +164,10 @@ final readonly class PostgresCandidates implements Candidates
     {
         return $this->found(
             "state = 'decided' AND decision->>'outcome' = 'forget' AND message->>'kind' = 'mail'"
-            . " AND message->>'title' <> message->>'address' AND decided_at < ?::timestamptz"
+            // what CandidateMessage::isEmptied() says: something is left to drop (a decided one has no evidence)
+            . " AND (message->>'title' <> message->>'address' OR message->'aliases' IS NOT NULL"
+            . " OR message->'properties' NOT IN ('{}', '[]') OR message->'small_copy' NOT IN ('{}', '[]'))"
+            . ' AND decided_at < ?::timestamptz'
             . ' ORDER BY decided_at, id LIMIT ?',
             [Moment::write($before), $most],
         );

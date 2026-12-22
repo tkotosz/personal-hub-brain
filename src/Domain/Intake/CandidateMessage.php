@@ -99,10 +99,10 @@ final readonly class CandidateMessage
         );
     }
 
-    /** Whether it is reduced to its reference already. */
+    /** Whether it is reduced to its reference already: nothing is left to drop (its title alone doesn't tell). */
     public function isEmptied(): bool
     {
-        return $this->title === $this->address;
+        return $this->toJson() === $this->emptied()->toJson();
     }
 
     /** @return array<string, mixed> */

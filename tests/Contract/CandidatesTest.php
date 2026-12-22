@@ -350,6 +350,29 @@ final class CandidatesTest extends TestCase
         self::assertNull($reduced->message->sender());
     }
 
+    /** @param Closure(): Made $make */
+    #[DataProvider('stores')]
+    public function testAForgottenMailTitledAsItsAddressIsGivenUntilItIsReduced(Closure $make): void
+    {
+        [$candidates] = $make();
+        $mail = self::mail($candidates, 'odd-mail', Kind::Mail, 'hub://mail/record-odd-mail');
+        $candidates->add($mail);
+        $forgotten = $mail->decided(
+            Decision::forget(['no rule keeps it']),
+            new DateTimeImmutable('2026-12-20T08:00:00+00:00'),
+            null,
+            null,
+        );
+        $candidates->save($forgotten);
+        $later = new DateTimeImmutable('2026-12-21');
+
+        self::assertSame(['odd-mail'], self::names($candidates->forgottenMailBefore($later, 10)));
+
+        $candidates->save($forgotten->emptied());
+
+        self::assertSame([], self::names($candidates->forgottenMailBefore($later, 10)));
+    }
+
     /**
      * @param list<Candidate> $found
      * @return list<string>
@@ -359,8 +382,12 @@ final class CandidatesTest extends TestCase
         return array_map(static fn (Candidate $c): string => $c->proposalId, $found);
     }
 
-    private static function mail(Candidates $candidates, string $proposalId, Kind $kind): Candidate
-    {
+    private static function mail(
+        Candidates $candidates,
+        string $proposalId,
+        Kind $kind,
+        string $title = 'Weekly news',
+    ): Candidate {
         return Candidate::arrived(
             $candidates->nextId(),
             Mind::Owner,
@@ -370,7 +397,7 @@ final class CandidatesTest extends TestCase
             new CandidateMessage(
                 Change::Observed,
                 $kind,
-                'Weekly news',
+                $title,
                 null,
                 null,
                 null,

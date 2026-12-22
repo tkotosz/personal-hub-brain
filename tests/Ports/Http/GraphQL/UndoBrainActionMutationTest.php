@@ -104,8 +104,8 @@ final class UndoBrainActionMutationTest extends TestCase
             [
                 'path' => null,
                 'code' => 'UNDO_BLOCKED',
-                'message' => 'Later actions changed what it changed, or point at a memory it made; undo them first,'
-                    . ' newest first: ' . self::UNDO . ' (change note "Gas meter": title), '
+                'message' => 'Later actions changed what it changed, point at a memory it made, or added again what it'
+                    . ' removed; undo them first, newest first: ' . self::UNDO . ' (change note "Gas meter": title), '
                     . self::LATER . ' (add a note to "Water meter").',
             ],
         ];
