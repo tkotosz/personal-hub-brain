@@ -21,6 +21,7 @@ use App\Tests\Application\EmbedAllAgainContext;
 use App\Tests\Application\EmbedMemoriesContext;
 use App\Tests\Application\EmbedTextContext;
 use App\Tests\Application\FilterRulesContext;
+use App\Tests\Application\FindByAddressContext;
 use App\Tests\Application\GetMemoryContext;
 use App\Tests\Application\GuidanceContext;
 use App\Tests\Application\ImportFilterRulesContext;
@@ -83,6 +84,7 @@ return new Config()->withProfile(
             VotesContext::class,
             // one per use case
             CreateMemoryContext::class,
+            FindByAddressContext::class,
             GetMemoryContext::class,
             SearchMemoriesContext::class,
             ListMemoriesContext::class,

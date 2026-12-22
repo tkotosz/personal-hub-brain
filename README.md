@@ -2,8 +2,8 @@
 
 The owner's memories, and Claude's: a [personal-hub](https://github.com/tkotosz/personal-hub)
 service built with the [Turnout](https://turnout.readthedocs.io/) framework. A memory has a kind
-(note, place, context, topic, activity, mail, person, contract, organization, coupon), a title,
-where it came from, when and where it happened, and its kind's properties; notes, references to
+(note, place, context, topic, activity, mail, person, contract, organization, coupon, bookmark), a
+title, where it came from, when and where it happened, and its kind's properties; notes, references to
 where its data lives, aliases and links to other memories. It belongs to one mind: the owner's life, or
 Claude's know-how about working with the owner. Every change is one action in a change log, with
 who made it and why. It meets the platform's service contract (personal-hub
@@ -61,6 +61,8 @@ about working with the owner.
 Reading:
 
 - `brainMemory(id)`: one memory with everything it has, deleted or not; null when there is none.
+- `brainMemoryAt(address)`: the memory a reference's address belongs to, deleted or not: a web page
+  kept already (a bookmark, or any other kind), before it is kept again.
 - `brainSearch(words, …)`: memories found by words, in any language, accents optional, and by
   meaning (an English question finds a Hungarian memory, though no word is shared); the two lists
   are fused by reciprocal rank, so a memory found both ways comes first. A memory found by meaning
