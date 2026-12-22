@@ -60,7 +60,7 @@ final class UnmergeBrainMemoriesMutationTest extends TestCase
             [UnmergeMemories::class => StandIn::giving(self::unmerged()), GetMemory::class => $get],
         );
 
-        self::assertEquals(new WhichMemory(self::BACK), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::BACK), $get->received());
         self::assertSame(['data' => ['unmergeBrainMemories' => [
             'memory' => ['id' => self::BACK],
             'actionId' => self::ACTION,

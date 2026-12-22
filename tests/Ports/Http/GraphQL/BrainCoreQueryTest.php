@@ -8,8 +8,10 @@ use App\Application\ReadCore\Data\CoreToRead;
 use App\Application\ReadCore\ReadCore;
 use App\Application\Shared\Data\Core;
 use App\Application\Shared\Data\CoreMemory;
+use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\Kind;
 use App\Domain\Memory\Maker;
+use App\Domain\Memory\Mind;
 use App\Domain\Memory\Note;
 use App\Domain\Voting\CoreText;
 use App\Domain\Voting\Vote;
@@ -50,7 +52,7 @@ final class BrainCoreQueryTest extends TestCase
 
         $answer = GraphQLPort::send(GraphQLPort::query(self::QUERY), [ReadCore::class => $stand]);
 
-        self::assertEquals(new CoreToRead(), $stand->received());
+        self::assertEquals(new CoreToRead(Maker::Owner), $stand->received());
         self::assertSame(['data' => ['brainCore' => [
             'length' => 26,
             'longest' => 10_000,
@@ -87,6 +89,25 @@ final class BrainCoreQueryTest extends TestCase
                 ]],
             ]],
         ]]], Responses::json($answer));
+    }
+
+    public function testTheCoreOfAnAgentCanBeAskedFor(): void
+    {
+        $stand = StandIn::giving(new Core([], [], 0, new DateTimeImmutable('2026-12-20T10:00:00Z')));
+
+        GraphQLPort::send(GraphQLPort::query('{ brainCore(mind: CHATGPT) { length } }'), [ReadCore::class => $stand]);
+
+        self::assertEquals(new CoreToRead(Maker::Owner, Mind::ChatGpt), $stand->received());
+    }
+
+    public function testTheCoreOfAnotherAgentIsRefused(): void
+    {
+        $answer = GraphQLPort::send(
+            GraphQLPort::query('{ brainCore(mind: CHATGPT) { length } }', [], ['x-hub-client' => 'claude']),
+            [ReadCore::class => StandIn::giving(new InvalidValue('mind', "is another agent's own"))],
+        );
+
+        self::assertStringContainsString("is another agent's own", (string) $answer->getBody());
     }
 
     public function testAStoreThatIsDownIsAGraphQLError(): void

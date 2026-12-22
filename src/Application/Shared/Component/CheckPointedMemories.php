@@ -29,7 +29,7 @@ final readonly class CheckPointedMemories
             if ($ref === null || (($before[$field] ?? null)?->equals($ref) ?? false)) {
                 continue;
             }
-            $found = $this->memories->live($ref->asString(), $field);
+            $found = $this->memories->live($memory->by, $ref->asString(), $field);
             if ($found instanceof InvalidValue) {
                 return new NotFound('memory', $ref->asString());
             }

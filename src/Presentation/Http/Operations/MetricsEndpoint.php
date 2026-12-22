@@ -41,7 +41,7 @@ final readonly class MetricsEndpoint
             '# HELP brain_outbox_pending Events recorded and not yet sent to the broker.',
             '# TYPE brain_outbox_pending gauge',
             'brain_outbox_pending ' . $this->count('outbox'),
-            '# HELP brain_memories_total Memories kept, in both minds, deleted ones too.',
+            '# HELP brain_memories_total Memories kept, in every mind, deleted ones too.',
             '# TYPE brain_memories_total gauge',
             'brain_memories_total ' . $this->count('memories'),
         ]) . "\n";

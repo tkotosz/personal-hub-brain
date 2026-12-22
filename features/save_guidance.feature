@@ -6,7 +6,7 @@ Feature: Save guidance
   Rules:
     - Guidance is a rule (read at the start of every conversation) or a skill (read when its work comes up). It is a memory like any other: its title is the name, its notes are the text.
     - What is saved waits for the owner's approval; what the owner approved before stays in force until then.
-    - A new one is a note in Claude's mind, made as one action. A change is one action too; what is not given stays as it is.
+    - A new one is a note in the owner's mind, whoever saves it, made as one action: it holds for every agent. A change is one action too; what is not given stays as it is.
     - A skill says when it is used and how the work is done; a rule may be a name alone.
     - No two skills have the same name, any case.
     - A memory guides in one role at a time. A record another service leads (a mail, an activity) can't guide.
@@ -19,7 +19,7 @@ Feature: Save guidance
     When Claude saves the skill "tea" for "making tea" that says "Warm the pot first."
     Then the skill "tea" waits for the owner, with nothing in force
     And the guidance "tea" says "Warm the pot first." and applies when "making tea"
-    And "tea" is a note in the claude mind made by claude
+    And "tea" is a note in the owner mind made by claude
     And it is recorded as one action by Claude: save the skill guidance "tea"
     And it changed 2 rows
 
@@ -79,7 +79,13 @@ Feature: Save guidance
   Scenario: A record another service leads
     Given the owner has a "ride" activity called "Morning ride"
     When Claude saves "Morning ride" as a rule
-    Then it is refused because memory is an activity record: it can't guide Claude
+    Then it is refused because memory is an activity record: it can't guide an agent
+
+  Scenario: What an agent keeps in its own mind guides nobody
+    Given Claude has a note called "Tea is at four"
+    When Claude saves "Tea is at four" as a rule
+    Then it is refused because memory is in an agent's own mind
+    And nothing is recorded
 
   Scenario: A text of several notes is not replaced as a whole
     Given the skill "tea" for "making tea" that says "Warm the pot first." is in force

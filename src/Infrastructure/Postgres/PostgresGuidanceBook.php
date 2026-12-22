@@ -13,7 +13,7 @@ use RuntimeException;
 
 use function Safe\json_encode;
 
-/** Which memories guide Claude, in PostgreSQL (migrations/009-guidance.sql). */
+/** Which memories guide the agents, in PostgreSQL (migrations/009-guidance.sql). */
 final readonly class PostgresGuidanceBook implements GuidanceBook
 {
     private const string READ = 'SELECT mind, memory_id::text, role, asked_by, asked_at::text, approved::text,'

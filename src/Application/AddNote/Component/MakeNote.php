@@ -27,7 +27,7 @@ final readonly class MakeNote
 
     public function __invoke(NoteToAdd $add): ItemToRecord|InvalidValue|NotFound|MemoryIsDeleted
     {
-        $memory = $this->memories->live($add->memory);
+        $memory = $this->memories->live($add->by, $add->memory);
         if (!$memory instanceof Memory) {
             return $memory;
         }

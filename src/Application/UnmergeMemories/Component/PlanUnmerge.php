@@ -49,7 +49,7 @@ final readonly class PlanUnmerge
             return $id;
         }
         $recorded = $this->store->recorded($id);
-        if ($recorded === null) {
+        if ($recorded === null || !$recorded->isOpenTo($unmerge->by->maker)) {
             return new NotFound('action', $unmerge->merge);
         }
         $mark = self::mark($recorded);

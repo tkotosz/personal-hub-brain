@@ -22,6 +22,7 @@ use App\Domain\Memory\Id;
 use App\Domain\Memory\Maker;
 use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\MemoryStore;
+use App\Domain\Memory\Mind;
 use App\Infrastructure\Memory\InMemoryActionHistory;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
 use App\Infrastructure\Memory\InMemoryMemoryViews;
@@ -114,7 +115,7 @@ final class UndoActionStoreTest extends TestCase
 
         $removal = self::undone($pipelines->run(UndoAction::class, self::undo($note)));
 
-        self::assertNull(self::views($container)->view(self::ref($note)));
+        self::assertNull(self::views($container)->view(self::ref($note), Mind::cases()));
 
         self::undone($pipelines->run(UndoAction::class, self::undoOf($removal)));
 
@@ -186,7 +187,7 @@ final class UndoActionStoreTest extends TestCase
 
     private static function title(Container $container, Recorded $recorded): string
     {
-        $view = self::views($container)->view(self::ref($recorded));
+        $view = self::views($container)->view(self::ref($recorded), Mind::cases());
 
         return ($view ?? self::fail("{$recorded->memory} is gone"))->memory->title;
     }

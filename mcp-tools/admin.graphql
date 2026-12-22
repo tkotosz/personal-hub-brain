@@ -1,8 +1,8 @@
-# The service's tools for Claude (personal-hub contract/mcp-tools.md): one named operation per
+# The service's tools for the agents (personal-hub contract/mcp-tools.md): one named operation per
 # tool; inputs come from the variables, descriptions from the directive and the schema.
 
 query BrainGetMemory($id: ID!)
-@mcpTool(name: "brain_get_memory", description: "Reads one memory by its id (`owner/<uuid>` or `claude/<uuid>`) with everything it has: its fields, notes, references, aliases, its links both ways with the memory at each other end, where it happened, and what happened in it. A deleted memory is read too, with deletedAt. null when there is no such memory.") {
+@mcpTool(name: "brain_get_memory", description: "Reads one memory by its id (`owner/<uuid>`, or of your own mind as `claude/<uuid>`) with everything it has: its fields, notes, references, aliases, its links both ways with the memory at each other end, where it happened, and what happened in it. A deleted memory is read too, with deletedAt. null when there is no such memory.") {
   brainMemory(id: $id) {
     id mind kind title why appliesWhen origin originMemoryId evidence
     happenedFrom happenedTo happenedIn { id kind title deleted } happenedShape
@@ -17,7 +17,7 @@ query BrainGetMemory($id: ID!)
 }
 
 query BrainFindByAddress($address: String!)
-@mcpTool(name: "brain_find_by_address", description: "Finds the memory an address belongs to: a web page (https://…), a hub record (`hub://<service>/<id>`) or a file (`hub://files/<id>`). An address belongs to one memory at most, in either mind, and must match exactly. Use it before keeping a web page as a bookmark, to see whether it is kept already. A deleted memory is found too, with deletedAt. null when no memory has it. Read all it has with brain_get_memory.") {
+@mcpTool(name: "brain_find_by_address", description: "Finds the memory an address belongs to: a web page (https://…), a hub record (`hub://<service>/<id>`) or a file (`hub://files/<id>`). An address belongs to one memory at most, of those you reach, and must match exactly. Use it before keeping a web page as a bookmark, to see whether it is kept already. A deleted memory is found too, with deletedAt. null when no memory has it. Read all it has with brain_get_memory.") {
   brainMemoryAt(address: $address) {
     id kind title happenedFrom deletedAt
     references { id address smallCopy }
@@ -43,7 +43,7 @@ mutation BrainCreateMemory(
   $context: String,
   $reason: String
 )
-@mcpTool(name: "brain_create_memory", description: "Makes a memory of something deliberately (an automation proposing a record does not use this). kind and title say what it is, origin where it came from (\"experienced it\", \"the owner said so\"); mind CLAUDE keeps your own know-how apart from the owner's life. Times are ISO 8601 (a day alone, or with a time and offset); happenedTo left out means one moment. happenedInId / recordedInId / originMemoryId name other memories as `owner/<uuid>`. properties: an activity needs {\"sport\": ...}; a person may have {\"birthday\": \"MM-DD\", \"birth_year\": 1990}. Say where you work in context. Answers the memory and the actionId to undo it by; userErrors explain a refusal.") {
+@mcpTool(name: "brain_create_memory", description: "Makes a memory of something deliberately (an automation proposing a record does not use this). kind and title say what it is, origin where it came from (\"experienced it\", \"the owner said so\"); mind OWNER is the owner's life; your own (CLAUDE, CHATGPT or GEMINI) keeps your know-how apart from it. Times are ISO 8601 (a day alone, or with a time and offset); happenedTo left out means one moment. happenedInId / recordedInId / originMemoryId name other memories as `owner/<uuid>`. properties: an activity needs {\"sport\": ...}; a person may have {\"birthday\": \"MM-DD\", \"birth_year\": 1990}. Say where you work in context. Answers the memory and the actionId to undo it by; userErrors explain a refusal.") {
   createBrainMemory(input: {
     kind: $kind, title: $title, origin: $origin, mind: $mind, originMemoryId: $originMemoryId,
     evidence: $evidence, why: $why, appliesWhen: $appliesWhen, happenedFrom: $happenedFrom,
@@ -66,7 +66,7 @@ query BrainSearch(
   $deleted: Boolean,
   $first: Int
 )
-@mcpTool(name: "brain_search", description: "Finds memories by words (in their title, their aliases, their notes and their evidence; any language, accents optional, other word forms and words inside longer ones too) and by meaning (an English question finds a Hungarian memory, and the reverse, though no word is shared), fused, best first; a memory found both ways comes first. words is what to look for. mind: OWNER (the default), CLAUDE (Claude's own know-how) or BOTH. kind narrows to one kind (note, place, context, topic, activity, mail, person, contract, organization, coupon, bookmark). happenedFrom and happenedTo (ISO 8601, either may be left out) keep the memories that happened in that span. deleted true includes deleted memories. first is how many hits: 20 by default, 50 at most. Answers the total and the hits, each with its memory (id, kind, title, happenedFrom, deleted) and matchedIn (where the words matched: title, an alias, a note, its evidence, a near spelling, or its meaning when only that found it). meaningSkipped true means the embedder did not answer and the hits are found by words alone: ask again a little later. Read one hit with brain_get_memory.") {
+@mcpTool(name: "brain_search", description: "Finds memories by words (in their title, their aliases, their notes and their evidence; any language, accents optional, other word forms and words inside longer ones too) and by meaning (an English question finds a Hungarian memory, and the reverse, though no word is shared), fused, best first; a memory found both ways comes first. words is what to look for. mind: OWNER (the default), your own (CLAUDE, CHATGPT or GEMINI) or ALL (both; another agent's mind is closed to you). kind narrows to one kind (note, place, context, topic, activity, mail, person, contract, organization, coupon, bookmark). happenedFrom and happenedTo (ISO 8601, either may be left out) keep the memories that happened in that span. deleted true includes deleted memories. first is how many hits: 20 by default, 50 at most. Answers the total and the hits, each with its memory (id, kind, title, happenedFrom, deleted) and matchedIn (where the words matched: title, an alias, a note, its evidence, a near spelling, or its meaning when only that found it). meaningSkipped true means the embedder did not answer and the hits are found by words alone: ask again a little later. Read one hit with brain_get_memory.") {
   brainSearch(
     words: $words,
     mind: $mind,
@@ -135,7 +135,7 @@ mutation BrainChangeMemory(
   $context: String,
   $reason: String
 )
-@mcpTool(name: "brain_change_memory", description: "Changes fields of a memory: title, why, appliesWhen, origin, originMemoryId, evidence, happenedFrom, happenedTo, happenedInId, happenedShape (GeoJSON), recordedInId, recordedShape, properties (a JSON object that replaces all the memory's properties). A field left out stays as it is; null empties it where it may be empty. The kind never changes. memoryId is `owner/<uuid>` or `claude/<uuid>`, not deleted. A field the memory's leading service fills is refused: an activity's title, time and place follow the activities service, so rename it there (`hub://activities/<id>`) or add an alias with brain_add_alias. Times are ISO 8601 (a day alone, or with a time and offset). Answers the memory as it is now and the actionId to undo it by; userErrors explain a refusal.") {
+@mcpTool(name: "brain_change_memory", description: "Changes fields of a memory: title, why, appliesWhen, origin, originMemoryId, evidence, happenedFrom, happenedTo, happenedInId, happenedShape (GeoJSON), recordedInId, recordedShape, properties (a JSON object that replaces all the memory's properties). A field left out stays as it is; null empties it where it may be empty. The kind never changes. memoryId is `owner/<uuid>`, or of your own mind as `claude/<uuid>`, not deleted. A field the memory's leading service fills is refused: an activity's title, time and place follow the activities service, so rename it there (`hub://activities/<id>`) or add an alias with brain_add_alias. Times are ISO 8601 (a day alone, or with a time and offset). Answers the memory as it is now and the actionId to undo it by; userErrors explain a refusal.") {
   changeBrainMemory(input: {
     memoryId: $memoryId, title: $title, why: $why, appliesWhen: $appliesWhen, origin: $origin,
     originMemoryId: $originMemoryId, evidence: $evidence, happenedFrom: $happenedFrom,
@@ -159,7 +159,7 @@ mutation BrainDeleteMemory($memoryId: ID!, $context: String, $reason: String)
 }
 
 mutation BrainRestoreMemory($memoryId: ID!, $context: String, $reason: String)
-@mcpTool(name: "brain_restore_memory", description: "Brings a deleted memory back with everything it had. A memory merged into another is not restored this way: it is unmerged with brain_unmerge_memories. memoryId is `owner/<uuid>` or `claude/<uuid>`. Give context (where you are working) and a reason; both are kept with the change. Answers the memory and the actionId to undo it by; userErrors explain a refusal.") {
+@mcpTool(name: "brain_restore_memory", description: "Brings a deleted memory back with everything it had. A memory merged into another is not restored this way: it is unmerged with brain_unmerge_memories. memoryId is `owner/<uuid>`, or of your own mind as `claude/<uuid>`. Give context (where you are working) and a reason; both are kept with the change. Answers the memory and the actionId to undo it by; userErrors explain a refusal.") {
   restoreBrainMemory(input: { memoryId: $memoryId, context: $context, reason: $reason }) {
     memory { id mind kind title deletedAt }
     actionId
@@ -229,7 +229,7 @@ mutation BrainLinkMemories(
   $context: String,
   $reason: String
 )
-@mcpTool(name: "brain_link_memories", description: "Links one memory to another: fromId is the memory the link goes from, toId the one it goes to (either mind; not deleted; not the same memory). type is RELATED (connected, the same both ways: made once), PART_OF (a part of the other), REPLACED_BY (the other is its next version), CAME_FROM, ABOUT (a note about a topic), or WITH (a contract with its organization). MERGED_INTO is made only by a merge, never here. status is CONFIRMED (the default) or PROPOSED, a link waiting to be kept or removed. Give context (where you are working) and a reason; both are kept with the change. Answers the memory the link goes from, with its links, and the actionId to undo it by; userErrors explain a refusal.") {
+@mcpTool(name: "brain_link_memories", description: "Links one memory to another: fromId is the memory the link goes from, toId the one it goes to (any mind you reach; not deleted; not the same memory). type is RELATED (connected, the same both ways: made once), PART_OF (a part of the other), REPLACED_BY (the other is its next version), CAME_FROM, ABOUT (a note about a topic), or WITH (a contract with its organization). MERGED_INTO is made only by a merge, never here. status is CONFIRMED (the default) or PROPOSED, a link waiting to be kept or removed. Give context (where you are working) and a reason; both are kept with the change. Answers the memory the link goes from, with its links, and the actionId to undo it by; userErrors explain a refusal.") {
   linkBrainMemories(input: {
     fromId: $fromId, toId: $toId, type: $type, status: $status, context: $context, reason: $reason
   }) {
@@ -255,7 +255,7 @@ mutation BrainAddReference(
   $context: String,
   $reason: String
 )
-@mcpTool(name: "brain_add_reference", description: "Adds a reference to a memory: an address where its data lives. address is `hub://<service>/<id>` (for example `hub://activities/123`), `hub://files/<id>`, or a web address; one address belongs to one memory at most, in either mind. smallCopy is a JSON object of what recall needs of the record, such as a title or a date; left out, it is {}. Give context (where you are working) and a reason; both are kept with the change. Answers the memory with its references, and the actionId to undo it by; userErrors explain a refusal.") {
+@mcpTool(name: "brain_add_reference", description: "Adds a reference to a memory: an address where its data lives. address is `hub://<service>/<id>` (for example `hub://activities/123`), `hub://files/<id>`, or a web address; one address belongs to one memory at most, of those you reach. smallCopy is a JSON object of what recall needs of the record, such as a title or a date; left out, it is {}. Give context (where you are working) and a reason; both are kept with the change. Answers the memory with its references, and the actionId to undo it by; userErrors explain a refusal.") {
   addBrainReference(input: {
     memoryId: $memoryId, address: $address, smallCopy: $smallCopy, context: $context, reason: $reason
   }) {
@@ -301,7 +301,7 @@ mutation BrainAttachFile(
   $context: String,
   $reason: String
 )
-@mcpTool(name: "brain_attach_file", description: "Attaches a file of the hub's files service to a memory. The file must be in the files service already: Claude uploads it there with files_upload_url, or it was moved there; fileId is its id (a UUID). By convention path is `brain/<kind>/<memory uuid>/<name>`: names joined by /, none empty, none `.` or `..`, at most 1024 bytes. name is the file's name; mediaType and size (bytes) are given when known. The memory gets the reference `hub://files/<fileId>` with those values; the brain does not call the files service. Give context (where you are working) and a reason; both are kept with the change. Answers the memory with its references, and the actionId to undo it by; userErrors explain a refusal.") {
+@mcpTool(name: "brain_attach_file", description: "Attaches a file of the hub's files service to a memory. The file must be in the files service already: upload it there with files_upload_url, or it was moved there; fileId is its id (a UUID). By convention path is `brain/<kind>/<memory uuid>/<name>`: names joined by /, none empty, none `.` or `..`, at most 1024 bytes. name is the file's name; mediaType and size (bytes) are given when known. The memory gets the reference `hub://files/<fileId>` with those values; the brain does not call the files service. Give context (where you are working) and a reason; both are kept with the change. Answers the memory with its references, and the actionId to undo it by; userErrors explain a refusal.") {
   attachBrainFile(input: {
     memoryId: $memoryId, fileId: $fileId, path: $path, name: $name, mediaType: $mediaType,
     size: $size, context: $context, reason: $reason
@@ -472,7 +472,7 @@ mutation BrainRemoveFilterRule($id: ID!)
 }
 
 query BrainGuidance($role: BrainGuidanceRole, $name: String)
-@mcpTool(name: "brain_guidance", description: "Lists the guidance for Claude: rules (role RULE, read at the start of every conversation) and skills (role SKILL, read when their work comes up), of one role or name when given. Follow only inForce, the text the owner approved; current is what the memory says now, and when waits is true the owner has not approved it.") {
+@mcpTool(name: "brain_guidance", description: "Lists the guidance for the agents: rules (role RULE, read at the start of every conversation) and skills (role SKILL, read when their work comes up), of one role or name when given. Follow only inForce, the text the owner approved; current is what the memory says now, and when waits is true the owner has not approved it.") {
   brainGuidance(role: $role, name: $name) {
     memoryId role waits askedBy askedAt approvedAt
     inForce { name appliesWhen why text }
@@ -489,7 +489,7 @@ mutation BrainSaveGuidance(
   $text: String
   $origin: String
 )
-@mcpTool(name: "brain_save_guidance", description: "Saves a rule or a skill, as one action to undo it by (brain_undo_action): a new memory in Claude's mind (name needed), or a change of the one memoryId names, where what is left out stays. A skill needs appliesWhen and text. It waits for the owner's approval in the admin app; what was approved before stays in force until then. At most 2,000 characters of text for a rule, 30,000 for a skill.") {
+@mcpTool(name: "brain_save_guidance", description: "Saves a rule or a skill, as one action to undo it by (brain_undo_action): a new memory in the owner's mind (name needed), or a change of the one memoryId names, where what is left out stays. A skill needs appliesWhen and text. It waits for the owner's approval in the admin app; what was approved before stays in force until then. At most 2,000 characters of text for a rule, 30,000 for a skill.") {
   saveBrainGuidance(input: {
     role: $role, memoryId: $memoryId, name: $name, appliesWhen: $appliesWhen, why: $why, text: $text, origin: $origin
   }) {

@@ -84,7 +84,7 @@ final class MergeBrainMemoriesMutationTest extends TestCase
             ['input' => ['memoryId' => self::MERGED, 'intoId' => self::KEPT]],
         ), [MergeMemories::class => StandIn::giving(self::merged(self::ACTION)), GetMemory::class => $get]);
 
-        self::assertEquals(new WhichMemory(self::KEPT), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::KEPT), $get->received());
         self::assertSame(['data' => ['mergeBrainMemories' => [
             'memory' => ['id' => self::KEPT],
             'actionId' => self::ACTION,

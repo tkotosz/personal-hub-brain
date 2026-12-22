@@ -7,6 +7,7 @@ namespace App\Tests\Application;
 use App\Application\FindByAddress\Data\WhichAddress;
 use App\Application\FindByAddress\FindByAddress;
 use App\Application\Shared\Error\NotFound;
+use App\Domain\Memory\Maker;
 use Behat\Behat\Context\Context;
 use Behat\Step\Then;
 use Behat\Step\When;
@@ -26,7 +27,10 @@ final class FindByAddressContext implements Context
     #[When('the owner looks for the address :address')]
     public function theOwnerLooksFor(string $address): void
     {
-        ($this->run)(fn (): mixed => $this->pipelines->run(FindByAddress::class, new WhichAddress($address)));
+        ($this->run)(fn (): mixed => $this->pipelines->run(
+            FindByAddress::class,
+            new WhichAddress(Maker::Owner, $address),
+        ));
     }
 
     #[Then('it is refused: no memory has the address :address')]

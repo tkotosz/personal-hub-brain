@@ -187,7 +187,7 @@ final class SearchMemoriesContext implements Context
         bool $deleted = false,
         ?int $most = null,
     ): void {
-        $query = new SearchQuery($words, $kind, $mind, $from, $to, $deleted, $most);
+        $query = new SearchQuery(Maker::Owner, $words, $kind, $mind, $from, $to, $deleted, $most);
         ($this->run)(fn (): mixed => $this->pipelines->run(SearchMemories::class, $query));
     }
 }

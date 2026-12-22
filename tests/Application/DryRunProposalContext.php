@@ -8,6 +8,7 @@ use App\Application\DryRunProposal\DryRunProposal;
 use App\Application\ProposeMemory\Data\MemoryProposal;
 use App\Domain\Intake\Decision;
 use App\Domain\Memory\MemoryStore;
+use App\Domain\Memory\Mind;
 use Behat\Behat\Context\Context;
 use Behat\Step\Then;
 use Behat\Step\When;
@@ -89,7 +90,7 @@ final class DryRunProposalContext implements Context
     #[Then('the dry run acts on the memory holding :address')]
     public function theDryRunActsOnTheMemoryHolding(string $address): void
     {
-        $reference = $this->store->referenceAt($address);
+        $reference = $this->store->referenceAt($address, Mind::cases());
         Assert::notNull($reference);
         Assert::same($this->decision()->target?->asString(), $reference->memory()->asString());
     }

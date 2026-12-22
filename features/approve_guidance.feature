@@ -4,7 +4,7 @@ Feature: Approve guidance
   I want to put a rule or a skill in force
 
   Rules:
-    - Only the owner approves: Claude, an automation and the brain itself are refused.
+    - Only the owner approves: an agent, an automation and the brain itself are refused.
     - What is approved is the text the owner read: when the memory says something else by now, nothing is approved.
     - An approval is not an action of the change log, so no undo changes what is in force.
     - The rules in force are at most 20,000 characters together.

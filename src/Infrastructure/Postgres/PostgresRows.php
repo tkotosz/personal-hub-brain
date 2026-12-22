@@ -7,6 +7,7 @@ namespace App\Infrastructure\Postgres;
 use App\Domain\ChangeLog\Table;
 use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\Json;
+use App\Domain\Memory\Mind;
 use App\Domain\Memory\Shape;
 use JsonException;
 use PDO;
@@ -122,6 +123,16 @@ final readonly class PostgresRows
         }
 
         return $rows;
+    }
+
+    /**
+     * Minds as one parameter: `mind = ANY (string_to_array(?, ','))`.
+     *
+     * @param non-empty-list<Mind> $minds
+     */
+    public static function mindNames(array $minds): string
+    {
+        return implode(',', array_map(static fn (Mind $mind): string => $mind->value, $minds));
     }
 
     /**

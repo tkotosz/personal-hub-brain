@@ -4,12 +4,12 @@ Feature: Vote on memories
   I want to say which memories helped, and which did not
 
   Rules:
-    - A vote is up (it helped) or down (it was there and did not), with a reason if there is one. Claude's vote counts 1, the owner's 3.
+    - A vote is up (it helped) or down (it was there and did not), with a reason if there is one. An agent's vote (Claude's, ChatGPT's, Gemini's) counts 1, the owner's 3.
     - One vote per memory, voter and day (in UTC): a second one that day replaces the first.
     - A memory nobody has voted on can start with 1 to 5 votes at once: one moved in from elsewhere, where it mattered before.
     - 1 to 50 memories at once. A vote that can't be counted is refused on its own; the others count.
     - Rules and skills, mail, and memories made from mail take no votes: they can't be in the core.
-    - Only the owner and Claude vote.
+    - Only the owner and the agents vote.
     - A vote is no change of a memory: nothing is recorded in the change log.
 
   Background:
@@ -150,7 +150,7 @@ Feature: Vote on memories
 
   Scenario Outline: Nobody else votes
     When <who> votes "The bike" up
-    Then it is refused: only the owner and Claude vote
+    Then it is refused: only the owner and the agents vote
 
     Examples:
       | who           |

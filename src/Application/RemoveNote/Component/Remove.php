@@ -23,7 +23,7 @@ final readonly class Remove
 
     public function __invoke(NoteToRemove $remove): ItemToRecord|InvalidValue|NotFound|MemoryIsDeleted
     {
-        $note = $this->items->note($remove->note);
+        $note = $this->items->note($remove->by, $remove->note);
         if (!$note instanceof Note) {
             return $note;
         }

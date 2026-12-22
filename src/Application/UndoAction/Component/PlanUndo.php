@@ -14,6 +14,7 @@ use App\Domain\ChangeLog\RowChange;
 use App\Domain\ChangeLog\RowKey;
 use App\Domain\Memory\Id;
 use App\Domain\Memory\InvalidValue;
+use App\Domain\Memory\Maker;
 use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\MemoryStore;
 use RuntimeException;
@@ -41,7 +42,7 @@ final readonly class PlanUndo
             return $id;
         }
         $recorded = $this->store->recorded($id);
-        if ($recorded === null) {
+        if ($recorded === null || !$recorded->isOpenTo($undo->by->maker)) {
             return new NotFound('action', $undo->action);
         }
         $original = $recorded->action;
@@ -85,10 +86,23 @@ final readonly class PlanUndo
             }
         }
         if ($blockers !== []) {
-            return new UndoBlocked(self::once($blockers));
+            return new UndoBlocked(self::once($this->seenBy($undo->by->maker, $blockers)));
         }
 
         return new UndoToRecord($undo->by, $original, $recorded, $changes);
+    }
+
+    /**
+     * @param list<Action> $actions
+     * @return list<Action> those this maker may know of
+     * @throws RuntimeException the store is down
+     */
+    private function seenBy(Maker $maker, array $actions): array
+    {
+        return array_values(array_filter(
+            $actions,
+            fn (Action $action): bool => $this->store->recorded($action->id)?->isOpenTo($maker) ?? false,
+        ));
     }
 
     /**

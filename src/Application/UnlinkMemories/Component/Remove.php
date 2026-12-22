@@ -25,7 +25,7 @@ final readonly class Remove
     /** @throws RuntimeException the store is down */
     public function __invoke(LinkToRemove $remove): ItemToRecord|InvalidValue|NotFound|MemoryIsDeleted
     {
-        $link = $this->items->link($remove->link);
+        $link = $this->items->link($remove->by, $remove->link);
         if (!$link instanceof Link) {
             return $link;
         }

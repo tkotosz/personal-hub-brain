@@ -17,6 +17,8 @@ final class CallerTest extends TestCase
     public static function clients(): iterable
     {
         yield 'claude' => ['claude', 'CLAUDE'];
+        yield 'chatgpt' => ['chatgpt', 'CHATGPT'];
+        yield 'gemini' => ['gemini', 'GEMINI'];
         yield 'automations' => ['automations', 'AUTOMATIONS'];
         yield 'the admin app' => ['admin-app', 'OWNER'];
     }

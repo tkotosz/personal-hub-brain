@@ -32,7 +32,8 @@ use RuntimeException;
 
 /**
  * The memory and its note as they will be, checked as what they are to be: a rule or a skill. A
- * new one is a note in Claude's mind. What is in force already stays in force until the owner approves.
+ * new one is a note in the owner's mind, where every agent reads it. What is in force already
+ * stays in force until the owner approves.
  */
 final readonly class MakeGuidance
 {
@@ -49,12 +50,15 @@ final readonly class MakeGuidance
     public function __invoke(
         GuidanceToSave $save,
     ): GuidanceToRecord|InvalidValue|NotFound|MemoryIsDeleted|HasAnotherRole|SeveralNotes|SkillNameTaken {
-        $before = $save->memory === null ? null : $this->memories->live($save->memory);
+        $before = $save->memory === null ? null : $this->memories->live($save->by, $save->memory);
         if ($before !== null && !$before instanceof Memory) {
             return $before;
         }
         if ($before?->kind->leadingService() !== null) {
-            return new InvalidValue('memory', "is an {$before->kind->value} record: it can't guide Claude");
+            return new InvalidValue('memory', "is an {$before->kind->value} record: it can't guide an agent");
+        }
+        if ($before !== null && $before->ref->mind !== Mind::Owner) {
+            return new InvalidValue('memory', "is in an agent's own mind: what guides every agent is in the owner's");
         }
         $kept = $before === null ? null : $this->book->of($before->ref);
         if ($kept !== null && $kept->role !== $save->role) {
@@ -100,7 +104,7 @@ final readonly class MakeGuidance
     private function memory(GuidanceToSave $save, ?Memory $before): Memory|InvalidValue
     {
         $row = $before?->toRow() ?? [
-            'mind' => Mind::Claude->value,
+            'mind' => Mind::Owner->value,
             'id' => $this->store->nextId()->asString(),
             'kind' => Kind::Note->value,
             'origin' => $save->origin ?? 'saved as guidance',

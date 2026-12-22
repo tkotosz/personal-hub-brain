@@ -70,9 +70,12 @@ final class VoteTest extends TestCase
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function brokenRows(): iterable
     {
-        yield 'no mind' => [['mind' => 'nobody'], 'mind is not a mind: owner or claude'];
+        yield 'no mind' => [['mind' => 'nobody'], 'mind is not a mind: owner, claude, chatgpt or gemini'];
         yield 'no id' => [['memory_id' => '1'], 'memory_id is not a UUID'];
-        yield 'no voter' => [['cast_by' => 'x'], 'cast_by is not a maker: owner, claude, automations or system'];
+        yield 'no voter' => [
+            ['cast_by' => 'x'],
+            'cast_by is not a maker: owner, claude, chatgpt, gemini, automations or system',
+        ];
         yield 'no kind' => [['kind' => 'x'], 'kind is not a kind of vote: vote, starting or opened'];
         yield 'a kind that is no text' => [['kind' => 1], 'kind is not a kind of vote: vote, starting or opened'];
         yield 'no points' => [['points' => '1'], 'points is not a number'];

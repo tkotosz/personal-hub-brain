@@ -64,7 +64,7 @@ final class UnmergeMemoriesContext implements Context
     #[When('the owner unmerges the last action')]
     public function theOwnerUnmergesTheLastAction(): void
     {
-        $latest = $this->history->page(1, null)->actions[0] ?? null;
+        $latest = $this->history->page(Maker::Owner, 1, null)->actions[0] ?? null;
         Assert::notNull($latest);
         $this->unmerge($latest->action->id->asString());
     }
@@ -104,7 +104,7 @@ final class UnmergeMemoriesContext implements Context
     /** The id of the latest merge recorded. */
     private function lastMerge(): string
     {
-        foreach ($this->history->page(100, null)->actions as $recorded) {
+        foreach ($this->history->page(Maker::Owner, 100, null)->actions as $recorded) {
             if (str_starts_with($recorded->action->reason, 'merge ')) {
                 return $recorded->action->id->asString();
             }

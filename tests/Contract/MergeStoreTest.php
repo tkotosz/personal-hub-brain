@@ -32,6 +32,7 @@ use App\Domain\ChangeLog\Table;
 use App\Domain\Memory\Maker;
 use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\MemoryStore;
+use App\Domain\Memory\Mind;
 use App\Infrastructure\Memory\InMemoryActionHistory;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
 use App\Infrastructure\Memory\InMemoryMemoryViews;
@@ -200,7 +201,7 @@ final class MergeStoreTest extends TestCase
     {
         $memory = MemoryRef::from($ref);
         self::assertInstanceOf(MemoryRef::class, $memory);
-        $view = $container->get(MemoryViews::class)->view($memory);
+        $view = $container->get(MemoryViews::class)->view($memory, Mind::cases());
 
         return $view ?? self::fail("{$ref} is gone");
     }

@@ -59,7 +59,7 @@ final class RemoveBrainReferenceMutationTest extends TestCase
             ['input' => ['referenceId' => self::REFERENCE, 'context' => 'the phone']],
         ), [RemoveReference::class => StandIn::giving(self::recorded()), GetMemory::class => $get]);
 
-        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::MEMORY), $get->received());
         self::assertSame(['data' => ['removeBrainReference' => [
             'memory' => ['id' => self::MEMORY],
             'actionId' => self::ACTION,

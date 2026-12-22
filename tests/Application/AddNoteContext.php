@@ -10,6 +10,7 @@ use App\Application\GetMemory\ReadModel\MemoryViews;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
 use App\Domain\Memory\Maker;
+use App\Domain\Memory\Mind;
 use App\Domain\Memory\Note;
 use Behat\Behat\Context\Context;
 use Behat\Gherkin\Node\TableNode;
@@ -45,7 +46,7 @@ final class AddNoteContext implements Context
     #[Then('the notes of :title are, oldest first:')]
     public function theNotesAre(string $title, TableNode $notes): void
     {
-        $view = $this->views->view($this->named->memory($title));
+        $view = $this->views->view($this->named->memory($title), Mind::cases());
         Assert::notNull($view);
         Assert::same(
             array_map(
@@ -59,7 +60,7 @@ final class AddNoteContext implements Context
     #[Then(':title has no notes')]
     public function hasNoNotes(string $title): void
     {
-        Assert::same($this->views->view($this->named->memory($title))?->notes, []);
+        Assert::same($this->views->view($this->named->memory($title), Mind::cases())?->notes, []);
     }
 
     private function add(Maker $maker, string $text, string $title): void

@@ -23,7 +23,7 @@ final readonly class Rewrite
 
     public function __invoke(NoteChange $change): ItemToRecord|InvalidValue|NotFound|MemoryIsDeleted
     {
-        $note = $this->items->note($change->note);
+        $note = $this->items->note($change->by, $change->note);
         if (!$note instanceof Note) {
             return $note;
         }

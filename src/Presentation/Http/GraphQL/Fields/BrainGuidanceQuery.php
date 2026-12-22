@@ -13,7 +13,7 @@ use RuntimeException;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipelines;
 
-/** `Query.brainGuidance(role, name)`: ListGuidance; what guides Claude and what waits for the owner. */
+/** `Query.brainGuidance(role, name)`: ListGuidance; what guides the agents and what waits for the owner. */
 final readonly class BrainGuidanceQuery
 {
     public function __construct(private Pipelines $pipelines)

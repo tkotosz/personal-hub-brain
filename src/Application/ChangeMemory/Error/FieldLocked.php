@@ -8,7 +8,7 @@ use App\Domain\Memory\Kind;
 use Turnout\Pipeline\DomainError;
 
 /**
- * A field the memory's leading service fills was to be changed by the owner or Claude: it follows
+ * A field the memory's leading service fills was to be changed by the owner or an agent: it follows
  * that service (an activity's title follows the activities service), so it is changed there, or an
  * alias names it.
  */

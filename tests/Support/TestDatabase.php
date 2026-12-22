@@ -16,6 +16,12 @@ use Tkotosz\CloudEventsOutbox\Pdo\PdoOutbox;
 use Tkotosz\CloudEventsOutbox\SystemClock;
 use Turnout\Database\Migrations;
 
+use function Safe\copy;
+use function Safe\glob;
+use function Safe\mkdir;
+use function Safe\rmdir;
+use function Safe\unlink;
+
 /**
  * The tests' PostgreSQL database (`TEST_DATABASE_URL`, which `make test` sets): a schema of its own
  * for a test, with every migration run in it, dropped by `drop()` after the test. The extensions
@@ -25,8 +31,11 @@ final class TestDatabase
 {
     private const string SCHEMA = 'brain_test';
 
-    /** A fresh schema with the migrations run; the test is skipped when there is no database. */
-    public static function migrated(): PDO
+    /**
+     * A fresh schema with the migrations run, all or until this one; the test is skipped when there is
+     * no database.
+     */
+    public static function migrated(?string $until = null): PDO
     {
         $url = getenv('TEST_DATABASE_URL');
         if (!is_string($url) || $url === '') {
@@ -37,9 +46,33 @@ final class TestDatabase
             'DROP SCHEMA IF EXISTS %1$s CASCADE; CREATE SCHEMA %1$s; SET search_path TO %1$s, public',
             self::SCHEMA,
         ));
-        new Migrations($pdo, dirname(__DIR__, 2) . '/migrations')->run();
+        self::migrate($pdo, $until);
 
         return $pdo;
+    }
+
+    /** The migrations not run yet, run: all, or until this one. */
+    public static function migrate(PDO $pdo, ?string $until = null): void
+    {
+        $all = dirname(__DIR__, 2) . '/migrations';
+        if ($until === null) {
+            new Migrations($pdo, $all)->run();
+
+            return;
+        }
+        $some = sys_get_temp_dir() . '/brain-migrations-' . uniqid();
+        mkdir($some);
+        try {
+            foreach (glob("{$all}/*.sql") as $file) {
+                if (basename($file, '.sql') <= $until) {
+                    copy($file, $some . '/' . basename($file));
+                }
+            }
+            new Migrations($pdo, $some)->run();
+        } finally {
+            array_map(unlink(...), glob("{$some}/*.sql"));
+            rmdir($some);
+        }
     }
 
     /** Another connection to the same database and schema, for what two transactions do to each other. */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\RecentActions\ReadModel;
 
 use App\Domain\Memory\Id;
+use App\Domain\Memory\Maker;
 use RuntimeException;
 
 /** The change log, as RecentActions lists it. */
@@ -18,5 +19,5 @@ interface ActionHistory
      * @param positive-int $first
      * @throws RuntimeException the store is down
      */
-    public function page(int $first, ?Id $after): ActionPage;
+    public function page(Maker $reader, int $first, ?Id $after): ActionPage;
 }

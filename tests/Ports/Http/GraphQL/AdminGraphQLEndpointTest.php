@@ -143,7 +143,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             GetMemory::class => $get,
         ]);
 
-        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::MEMORY), $get->received());
         self::assertSame(['data' => ['createBrainMemory' => [
             'memory' => ['id' => self::MEMORY, 'title' => 'Vízóra leolvasás, Örs vezér tere'],
             'actionId' => '00000000-0000-7000-8000-000000000009',
@@ -273,7 +273,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             GetMemory::class => $get,
         ]);
 
-        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::MEMORY), $get->received());
         self::assertSame(['data' => ['changeBrainMemory' => [
             'memory' => ['id' => self::MEMORY],
             'actionId' => '00000000-0000-7000-8000-000000000009',
@@ -489,7 +489,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             GetMemory::class => $get,
         ]);
 
-        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::MEMORY), $get->received());
         self::assertSame(['data' => [$name => [
             'memory' => ['id' => self::MEMORY],
             'actionId' => '00000000-0000-7000-8000-000000000009',
@@ -609,7 +609,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             GetMemory::class => $get,
         ]);
 
-        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::MEMORY), $get->received());
         self::assertSame(['data' => ['addBrainAlias' => [
             'memory' => ['id' => self::MEMORY],
             'actionId' => '00000000-0000-7000-8000-000000000009',
@@ -683,7 +683,7 @@ final class AdminGraphQLEndpointTest extends TestCase
         ), [RemoveAlias::class => $remove, GetMemory::class => $get]);
 
         self::assertEquals(new AliasToRemove(new By(Maker::Owner, 'the phone'), self::ALIAS), $remove->received());
-        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::MEMORY), $get->received());
         self::assertSame(['data' => ['removeBrainAlias' => [
             'memory' => ['id' => self::MEMORY],
             'actionId' => '00000000-0000-7000-8000-000000000009',
@@ -790,7 +790,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             GetMemory::class => $get,
         ]);
 
-        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::MEMORY), $get->received());
         self::assertSame(['data' => ['linkBrainMemories' => [
             'memory' => ['id' => self::MEMORY],
             'actionId' => '00000000-0000-7000-8000-000000000009',
@@ -892,7 +892,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             new LinkToRemove(new By(Maker::Owner, 'the phone', 'it was wrong'), self::LINK),
             $unlink->received(),
         );
-        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::MEMORY), $get->received());
         self::assertSame(['data' => ['unlinkBrainMemories' => [
             'memory' => ['id' => self::MEMORY],
             'actionId' => '00000000-0000-7000-8000-000000000009',
@@ -961,7 +961,7 @@ final class AdminGraphQLEndpointTest extends TestCase
             . ' happenedHere { title } happenedHereCount } }',
         ), [GetMemory::class => $get]);
 
-        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::MEMORY), $get->received());
         self::assertSame(['data' => ['brainMemory' => [
             'id' => self::MEMORY,
             'mind' => 'OWNER',

@@ -102,12 +102,7 @@ final readonly class Search
         if ($query->kind !== null && $kind === null) {
             return Kind::refused($query->kind);
         }
-        $minds = match ($query->mind) {
-            'owner' => [Mind::Owner],
-            'claude' => [Mind::Claude],
-            'both' => [Mind::Owner, Mind::Claude],
-            default => new InvalidValue('mind', "\"{$query->mind}\" is not owner, claude or both"),
-        };
+        $minds = self::minds($query);
         if ($minds instanceof InvalidValue) {
             return $minds;
         }
@@ -125,6 +120,24 @@ final readonly class Search
         }
 
         return new SearchFilters($query->words, $minds, $kind, $from, $to, $query->deleted, $most, null);
+    }
+
+    /** @return non-empty-list<Mind>|InvalidValue */
+    private static function minds(SearchQuery $query): array|InvalidValue
+    {
+        if ($query->mind === 'all' || $query->mind === 'both') {
+            return $query->reader->minds();
+        }
+        $mind = Mind::tryFrom($query->mind);
+
+        return match (true) {
+            $mind === null => new InvalidValue(
+                'mind',
+                "\"{$query->mind}\" is not owner, claude, chatgpt, gemini or all",
+            ),
+            $query->reader->reaches($mind) => [$mind],
+            default => new InvalidValue('mind', 'is another agent\'s own: yours and the owner\'s are open to you'),
+        };
     }
 
     private static function moment(?string $moment, string $field): DateTimeImmutable|InvalidValue|null

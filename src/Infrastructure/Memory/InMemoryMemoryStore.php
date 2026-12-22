@@ -122,11 +122,12 @@ final class InMemoryMemoryStore implements MemoryStore
         return $row === null ? null : self::made(Reference::fromRow($row));
     }
 
-    public function referenceAt(string $address): ?Reference
+    public function referenceAt(string $address, array $minds): ?Reference
     {
-        foreach ($this->table(Table::References) as $row) {
-            if ($row['address'] === $address) {
-                return self::made(Reference::fromRow($row));
+        foreach ($minds as $mind) {
+            $reference = $this->referenceIn($mind, $address);
+            if ($reference !== null) {
+                return $reference;
             }
         }
 
@@ -346,7 +347,7 @@ final class InMemoryMemoryStore implements MemoryStore
     }
 
     /**
-     * Every row of the table, in both minds, as the change log keeps them: what the read models
+     * Every row of the table, in every mind, as the change log keeps them: what the read models
      * kept in memory read.
      *
      * @return list<array<string, mixed>>

@@ -12,7 +12,7 @@ use App\Domain\Memory\Row;
 use DateTimeImmutable;
 
 /**
- * A memory that guides Claude, or waits to: its role, who asked for it, and the text the owner approved,
+ * A memory that guides the agents, or waits to: its role, who asked for it, and the text the owner approved,
  * which alone is in force. Without one it waits for the first approval.
  */
 final readonly class Guidance

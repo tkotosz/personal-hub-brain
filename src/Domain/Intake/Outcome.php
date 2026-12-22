@@ -18,7 +18,7 @@ enum Outcome: string
     case Keep = 'keep';
     /** not stored: the record still lives at its service */
     case Forget = 'forget';
-    /** waiting for the owner or Claude to pick one of its choices */
+    /** waiting for the owner or an agent to pick one of its choices */
     case Hold = 'hold';
 
     /** How a run's summary counts it ("30 updated, 3 kept"). */

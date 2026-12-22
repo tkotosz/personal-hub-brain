@@ -45,7 +45,7 @@ final readonly class Approve
         if ($approve->by->maker !== Maker::Owner) {
             return new OnlyTheOwner();
         }
-        $memory = $this->memories->live($approve->memory);
+        $memory = $this->memories->live($approve->by, $approve->memory);
         if (!$memory instanceof Memory) {
             return $memory;
         }

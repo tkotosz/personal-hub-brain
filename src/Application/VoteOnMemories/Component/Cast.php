@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\VoteOnMemories\Component;
 
 use App\Application\Shared\CoreMemories;
+use App\Application\Shared\Data\By;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
 use App\Application\Shared\Memories;
@@ -41,7 +42,7 @@ final readonly class Cast
     /** @throws RuntimeException the store is down */
     public function __invoke(VotesToCast $cast): VotesCast|NotAVoter|InvalidValue
     {
-        if (!in_array($cast->by->maker, [Maker::Owner, Maker::Claude], true)) {
+        if ($cast->by->maker !== Maker::Owner && !$cast->by->maker->isAgent()) {
             return new NotAVoter();
         }
         if ($cast->votes === [] || count($cast->votes) > VotesToCast::MOST) {
@@ -50,7 +51,7 @@ final readonly class Cast
         $kept = [];
         $refused = [];
         foreach ($cast->votes as $index => $asked) {
-            $vote = $this->vote($asked, $cast->by->maker);
+            $vote = $this->vote($asked, $cast->by);
             if ($vote instanceof Vote) {
                 $this->votes->keep($vote);
                 $kept[$vote->memory->asString()] = $vote->memory;
@@ -59,15 +60,15 @@ final readonly class Cast
             }
         }
 
-        return new VotesCast($this->counted(array_values($kept)), $refused);
+        return new VotesCast($this->counted($cast->by->maker, array_values($kept)), $refused);
     }
 
     /** @throws RuntimeException the store is down */
     private function vote(
         MemoryVote $asked,
-        Maker $by,
+        By $by,
     ): Vote|InvalidValue|NotFound|MemoryIsDeleted|CantBeInTheCore|HasVotes {
-        $memory = $this->memories->live($asked->memory);
+        $memory = $this->memories->live($by, $asked->memory);
         if (!$memory instanceof Memory) {
             return $memory;
         }
@@ -77,7 +78,7 @@ final readonly class Cast
         }
         $now = $this->clock->now();
         if ($asked->starting === null) {
-            return Vote::cast($memory->ref, $by, $asked->up, $asked->reason, $now);
+            return Vote::cast($memory->ref, $by->maker, $asked->up, $asked->reason, $now);
         }
         if (!$asked->up) {
             return new InvalidValue('starting', 'goes with a vote up only');
@@ -85,7 +86,7 @@ final readonly class Cast
 
         return $this->isVotedOn($memory->ref)
             ? new HasVotes($memory->ref)
-            : Vote::starting($memory->ref, $by, $asked->starting, $asked->reason, $now);
+            : Vote::starting($memory->ref, $by->maker, $asked->starting, $asked->reason, $now);
     }
 
     /**
@@ -106,9 +107,9 @@ final readonly class Cast
      * @return list<VoteCounted>
      * @throws RuntimeException the store is down
      */
-    private function counted(array $memories): array
+    private function counted(Maker $by, array $memories): array
     {
-        $core = $this->core->now();
+        $core = $this->core->now($by);
         $scores = [];
         foreach (VotedMemory::ranked($this->votes->since(Vote::countingSince($core->at)), $core->at) as $voted) {
             $scores[$voted->memory->asString()] = $voted->score;

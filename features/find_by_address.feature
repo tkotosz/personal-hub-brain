@@ -4,7 +4,7 @@ Feature: Find a memory by address
   I want to find the memory an address belongs to
 
   Rules:
-    - The memory whose reference has exactly this address is found, whatever its kind, in either mind.
+    - The memory whose reference has exactly this address is found, whatever its kind, in any mind the reader reaches.
     - A deleted memory keeps its addresses, so it is found too, marked deleted.
 
   Background:

@@ -9,6 +9,7 @@ use App\Application\FindByAddress\FindByAddress;
 use App\Application\GetMemory\ReadModel\MemoryView;
 use App\Application\Shared\Error\NotFound;
 use App\Domain\Memory\InvalidValue;
+use App\Domain\Memory\Maker;
 use App\Domain\Memory\Memory;
 use App\Tests\Support\TestRows;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,7 +37,7 @@ final class BrainMemoryAtQueryTest extends TestCase
 
         $answer = GraphQLPort::send(GraphQLPort::query(self::QUERY), [FindByAddress::class => $find]);
 
-        self::assertEquals(new WhichAddress(self::ADDRESS), $find->received());
+        self::assertEquals(new WhichAddress(Maker::Owner, self::ADDRESS), $find->received());
         self::assertSame(
             ['data' => ['brainMemoryAt' => [
                 'id' => 'owner/' . self::MEMORY,

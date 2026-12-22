@@ -39,6 +39,8 @@ final class VoteOnBrainMemoriesMutationTest extends TestCase
     {
         yield 'the admin app' => [['x-hub-client' => 'admin-app'], Maker::Owner];
         yield 'claude' => [['x-hub-client' => 'claude'], Maker::Claude];
+        yield 'chatgpt' => [['x-hub-client' => 'chatgpt'], Maker::ChatGpt];
+        yield 'gemini' => [['x-hub-client' => 'gemini'], Maker::Gemini];
         yield 'automations' => [['x-hub-client' => 'automations'], Maker::Automations];
         yield 'an unknown client' => [['x-hub-client' => 'someone'], Maker::System];
         yield 'none named' => [[], Maker::System];
@@ -126,7 +128,7 @@ final class VoteOnBrainMemoriesMutationTest extends TestCase
     public static function refusals(): iterable
     {
         yield 'not a voter' => [
-            new NotAVoter(), null, 'NOT_A_VOTER', 'Only the owner (in the admin app) and Claude vote on memories.',
+            new NotAVoter(), null, 'NOT_A_VOTER', 'Only the owner (in the admin app) and the agents vote on memories.',
         ];
         yield 'too many' => [
             new InvalidValue('votes', 'are not 1 to 50'), ['input', 'votes'], 'INVALID_VALUE', 'votes are not 1 to 50',

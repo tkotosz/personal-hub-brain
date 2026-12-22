@@ -11,6 +11,7 @@ use App\Application\SearchMemories\ReadModel\SearchBranch;
 use App\Application\SearchMemories\SearchMemories;
 use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\Kind;
+use App\Domain\Memory\Maker;
 use App\Domain\Memory\MemoryRef;
 use App\Tests\Support\TestRows;
 use PHPUnit\Framework\TestCase;
@@ -45,7 +46,16 @@ final class BrainSearchQueryTest extends TestCase
         ]), [SearchMemories::class => $search]);
 
         self::assertEquals(
-            new SearchQuery('vízóra', 'topic', 'both', '2026-03-01T00:00:00.000Z', '2026-04-01T00:00:00.000Z', true, 5),
+            new SearchQuery(
+                Maker::Owner,
+                'vízóra',
+                'topic',
+                'both',
+                '2026-03-01T00:00:00.000Z',
+                '2026-04-01T00:00:00.000Z',
+                true,
+                5,
+            ),
             $search->received(),
         );
     }
@@ -56,7 +66,10 @@ final class BrainSearchQueryTest extends TestCase
 
         GraphQLPort::send(GraphQLPort::query(self::QUERY, ['words' => 'vízóra']), [SearchMemories::class => $search]);
 
-        self::assertEquals(new SearchQuery('vízóra', null, 'owner', null, null, false, null), $search->received());
+        self::assertEquals(
+            new SearchQuery(Maker::Owner, 'vízóra', null, 'owner', null, null, false, null),
+            $search->received(),
+        );
     }
 
     public function testTheResultsAreHitsWithTheirMemoriesAndTheTotal(): void

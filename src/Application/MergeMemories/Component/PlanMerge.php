@@ -24,6 +24,7 @@ use App\Domain\Memory\Json;
 use App\Domain\Memory\Link;
 use App\Domain\Memory\LinkStatus;
 use App\Domain\Memory\LinkType;
+use App\Domain\Memory\Maker;
 use App\Domain\Memory\Memory;
 use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\MemoryStore;
@@ -78,11 +79,11 @@ final readonly class PlanMerge
     public function __invoke(
         MemoriesToMerge $merge,
     ): MergePlan|InvalidValue|NotFound|MemoryIsDeleted|SameMemory|DifferentKinds|DifferentMinds|BothLed|KeepTheLed {
-        $keep = $this->memories->live($merge->keep, 'into');
+        $keep = $this->memories->live($merge->by, $merge->keep, 'into');
         if (!$keep instanceof Memory) {
             return $keep;
         }
-        $gone = $this->memories->live($merge->merge, 'memory');
+        $gone = $this->memories->live($merge->by, $merge->merge, 'memory');
         if (!$gone instanceof Memory) {
             return $gone;
         }
@@ -91,8 +92,10 @@ final readonly class PlanMerge
             return $refused;
         }
         $plan = new MergeTally();
+        // what another agent has on it moves along, and is not told
+        $untold = new MergeTally();
         foreach ($this->rowsOf($gone->ref) as $row) {
-            $this->move($row, $keep, $gone, $plan);
+            $this->move($row, $keep, $gone, $this->isOpen($row, $merge->by->maker) ? $plan : $untold);
         }
         $kept = $this->filled($keep, $gone, $plan);
         if ($kept instanceof InvalidValue) {
@@ -105,6 +108,7 @@ final readonly class PlanMerge
         $now = Moment::write($this->clock->now());
         $changes = [
             ...$plan->changes,
+            ...$untold->changes,
             ...($kept === $keep->toRow() ? [] : [RowChange::update(Table::Memories, $keep->toRow(), $kept)]),
             RowChange::add(Table::Links, $mark),
             RowChange::update(Table::Memories, $gone->toRow(), [...$gone->toRow(), 'deleted_at' => $now]),
@@ -194,6 +198,18 @@ final readonly class PlanMerge
             // no filter rule points at a memory
             Table::FilterRules => throw new LogicException('A filter rule points at a memory'),
         };
+    }
+
+    /**
+     * Whether this maker reaches the row, and for a link the memory at its end.
+     *
+     * @throws RuntimeException the store is down
+     */
+    private function isOpen(RowKey $row, Maker $maker): bool
+    {
+        $to = $row->table === Table::Links ? $this->store->link($row->mind, $row->id)?->to->mind : null;
+
+        return $maker->reaches($row->mind) && ($to === null || $maker->reaches($to));
     }
 
     private function moveNote(RowKey $row, Memory $keep, MergeTally $plan): void

@@ -8,7 +8,7 @@ use App\Domain\Guidance\Guidance;
 use App\Domain\Guidance\GuidanceBook;
 use App\Domain\Memory\MemoryRef;
 
-/** Which memories guide Claude, in memory, for the tests. */
+/** Which memories guide the agents, in memory, for the tests. */
 final class InMemoryGuidanceBook implements GuidanceBook
 {
     /** @var array<string, Guidance> by memory */

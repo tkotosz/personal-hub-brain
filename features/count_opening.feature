@@ -6,7 +6,7 @@ Feature: Count an opening
   Rules:
     - An opening counts 0.2 for the memory, once a day.
     - A memory of the core gets nothing for being opened: it was loaded already.
-    - Only Claude's openings count.
+    - Only an agent's openings count (Claude's, ChatGPT's, Gemini's).
     - Rules and skills, mail, and memories made from mail get nothing.
 
   Background:

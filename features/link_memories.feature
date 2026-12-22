@@ -4,7 +4,7 @@ Feature: Link memories
   I want to link any two memories
 
   Rules:
-    - Any memory can link to any other, whatever their kinds, in either mind; a link has a type (related, part_of, replaced_by, came_from, about, with; merged_into only a merge makes).
+    - Any memory can link to any other, whatever their kinds, in any mind the caller reaches; a link has a type (related, part_of, replaced_by, came_from, about, with; merged_into only a merge makes).
     - A link is kept in the mind of the memory it starts from.
     - A link made by the system is only proposed, until the owner or Claude confirms it.
     - Two memories have each type of link once, each way round; related says the same both ways, so they have it once. A memory doesn't link to itself.

@@ -88,13 +88,13 @@ final class MemoryStoreTest extends TestCase
         self::assertSame($placeRow, $store->memory($place)?->toRow());
         self::assertSame($note, $store->note(Mind::Owner, $noteId)?->toRow());
         self::assertSame($reference, $store->reference(Mind::Owner, $referenceId)?->toRow());
-        self::assertSame($reference, $store->referenceAt($address)?->toRow());
+        self::assertSame($reference, $store->referenceAt($address, Mind::cases())?->toRow());
         self::assertSame($alias, $store->alias(Mind::Owner, $aliasId)?->toRow());
         self::assertSame([$alias], array_map(static fn ($a): array => $a->toRow(), $store->aliasesOf($memory)));
         self::assertSame($link, $store->link(Mind::Owner, $linkId)?->toRow());
         self::assertSame($link, $store->linkBetween($memory, $place, LinkType::About)?->toRow());
         self::assertNull($store->linkBetween($memory, $place, LinkType::Related));
-        self::assertNull($store->referenceAt('hub://activities/nobody'));
+        self::assertNull($store->referenceAt('hub://activities/nobody', Mind::cases()));
     }
 
     /** @param Closure(): MemoryStore $make */
@@ -120,6 +120,11 @@ final class MemoryStoreTest extends TestCase
 
         self::assertSame($ownersReference, $store->referenceIn(Mind::Owner, $address)?->toRow());
         self::assertSame($claudesReference, $store->referenceIn(Mind::Claude, $address)?->toRow());
+        $at = static fn (Mind $first, Mind $then): ?array => $store->referenceAt($address, [$first, $then])?->toRow();
+        self::assertSame($ownersReference, $at(Mind::Owner, Mind::Claude), 'the mind named first');
+        self::assertSame($claudesReference, $at(Mind::Claude, Mind::Owner));
+        self::assertSame($claudesReference, $at(Mind::Gemini, Mind::Claude));
+        self::assertNull($at(Mind::Gemini, Mind::ChatGpt));
     }
 
     /** @param Closure(): MemoryStore $make */

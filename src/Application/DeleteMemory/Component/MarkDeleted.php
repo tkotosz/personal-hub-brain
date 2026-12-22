@@ -28,7 +28,7 @@ final readonly class MarkDeleted
     /** @throws RuntimeException the store is down */
     public function __invoke(MemoryToDelete $delete): MemoryToRecord|InvalidValue|NotFound|AlreadyDeleted
     {
-        $memory = $this->memories->any($delete->memory);
+        $memory = $this->memories->any($delete->by, $delete->memory);
         if (!$memory instanceof Memory) {
             return $memory;
         }

@@ -54,11 +54,13 @@ interface MemoryStore
     public function reference(Mind $mind, Id $id): ?Reference;
 
     /**
-     * The reference with this address, in either mind.
+     * The reference with this address in one of these minds; when several have one, that of the mind
+     * named first.
      *
+     * @param non-empty-list<Mind> $minds
      * @throws RuntimeException
      */
-    public function referenceAt(string $address): ?Reference;
+    public function referenceAt(string $address, array $minds): ?Reference;
 
     /**
      * The reference with this address in that mind only.

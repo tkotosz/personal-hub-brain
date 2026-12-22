@@ -82,7 +82,7 @@ final class AttachBrainFileMutationTest extends TestCase
             ]],
         ), [AttachFile::class => StandIn::giving(self::recorded()), GetMemory::class => $get]);
 
-        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::MEMORY), $get->received());
         self::assertSame(['data' => ['attachBrainFile' => [
             'memory' => ['id' => self::MEMORY],
             'actionId' => self::ACTION,

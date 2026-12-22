@@ -12,7 +12,7 @@ use App\Domain\Memory\InvalidValue;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The owner or Claude says which memories helped, and which were there and did not: that decides the core. */
+/** The owner or an agent says which memories helped, and which were there and did not: that decides the core. */
 final readonly class VoteOnMemories
 {
     /** @return Pipeline<VotesToCast, VotesCast, NotAVoter|InvalidValue|BrokenPipe> */

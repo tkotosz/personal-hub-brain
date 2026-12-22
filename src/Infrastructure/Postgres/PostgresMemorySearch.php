@@ -115,7 +115,7 @@ final readonly class PostgresMemorySearch implements MemorySearch
         $statement = $this->pdo->prepare(self::SEARCH);
         $statement->execute([
             'words' => $filters->words,
-            'minds' => implode(',', array_map(static fn (Mind $mind): string => $mind->value, $filters->minds)),
+            'minds' => PostgresRows::mindNames($filters->minds),
             'kind' => $filters->kind?->value,
             'deleted' => $filters->deleted ? 'true' : 'false',
             'from' => $filters->from === null ? null : Moment::write($filters->from),

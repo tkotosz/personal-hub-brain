@@ -10,7 +10,7 @@ use App\Application\Shared\Data\ListedGuidance;
 use App\Application\Shared\GuidanceTexts;
 use RuntimeException;
 
-/** The memories that guide Claude, not deleted, of the role and the name asked for. */
+/** The memories that guide the agents, not deleted, of the role and the name asked for. */
 final readonly class ReadGuidance
 {
     public function __construct(private GuidanceTexts $texts)

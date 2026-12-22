@@ -82,8 +82,8 @@ final class GuidanceBookTest extends TestCase
         self::assertEquals([$firstOfTwo, $secondOfTwo, $later], $book->all());
         self::assertEquals($later, $book->of($later->memory));
         self::assertSame($later->approved?->digest(), $book->of($later->memory)?->approved?->digest());
-        self::assertNull($book->of(new MemoryRef(Mind::Owner, self::id(1))));
-        self::assertNull($book->of(new MemoryRef(Mind::Claude, self::id(9))));
+        self::assertNull($book->of(new MemoryRef(Mind::Gemini, self::id(1))));
+        self::assertNull($book->of(new MemoryRef(Mind::Owner, self::id(9))));
     }
 
     /** @param Closure(): Made $make */
@@ -126,7 +126,7 @@ final class GuidanceBookTest extends TestCase
     {
         $change = null;
         foreach ($ids as $n) {
-            $memory = Memory::fromRow(TestRows::memory(self::id($n), Mind::Claude, []));
+            $memory = Memory::fromRow(TestRows::memory(self::id($n), Mind::Owner, []));
             self::assertInstanceOf(Memory::class, $memory);
             $change = RowChange::add(Table::Memories, $memory->toRow());
             self::assertNull($store->record(self::action(100 + $n), [$change]));
@@ -139,7 +139,7 @@ final class GuidanceBookTest extends TestCase
     private static function guidance(int $n, string $role, string $at, ?array $approved): Guidance
     {
         $guidance = Guidance::fromRow([
-            'mind' => 'claude',
+            'mind' => 'owner',
             'memory_id' => self::id($n)->asString(),
             'role' => $role,
             'asked_by' => 'claude',

@@ -8,7 +8,7 @@ use App\Domain\Memory\MemoryRef;
 use RuntimeException;
 
 /**
- * Which memories guide Claude, with the text the owner approved. Not in the change log: undoing an
+ * Which memories guide the agents, with the text the owner approved. Not in the change log: undoing an
  * action never changes what is in force. It can be down, as a database can: that throws.
  */
 interface GuidanceBook

@@ -108,7 +108,10 @@ final class RecentActionsContext implements Context
 
     private function list(?int $first, ?string $after): void
     {
-        ($this->run)(fn (): mixed => $this->pipelines->run(RecentActions::class, new PageOfActions($first, $after)));
+        ($this->run)(fn (): mixed => $this->pipelines->run(
+            RecentActions::class,
+            new PageOfActions(Maker::Owner, $first, $after),
+        ));
     }
 
     private function page(): ActionPage
@@ -121,7 +124,7 @@ final class RecentActionsContext implements Context
     /** The id of the latest action recorded for this reason. */
     private function action(string $reason): string
     {
-        foreach ($this->history->page(100, null)->actions as $summary) {
+        foreach ($this->history->page(Maker::Owner, 100, null)->actions as $summary) {
             if ($summary->action->reason === $reason) {
                 return $summary->action->id->asString();
             }

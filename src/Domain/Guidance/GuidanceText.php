@@ -12,7 +12,7 @@ use App\Domain\Memory\Row;
 use function Safe\json_encode;
 
 /**
- * What a memory that guides Claude says: its name (the memory's title), when it applies, why, and the
+ * What a memory that guides the agents says: its name (the memory's title), when it applies, why, and the
  * text (its notes, oldest first). Read from the memory as it is now, or from the copy kept when the owner
  * approved it.
  */

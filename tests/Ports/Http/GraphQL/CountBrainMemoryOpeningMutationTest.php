@@ -30,6 +30,8 @@ final class CountBrainMemoryOpeningMutationTest extends TestCase
     public static function clients(): iterable
     {
         yield 'claude' => [['x-hub-client' => 'claude'], Maker::Claude];
+        yield 'chatgpt' => [['x-hub-client' => 'chatgpt'], Maker::ChatGpt];
+        yield 'gemini' => [['x-hub-client' => 'gemini'], Maker::Gemini];
         yield 'the admin app' => [['x-hub-client' => 'admin-app'], Maker::Owner];
         yield 'none named' => [[], Maker::System];
     }

@@ -1,11 +1,12 @@
 # brain
 
-The owner's memories, and Claude's: a [personal-hub](https://github.com/tkotosz/personal-hub)
+The owner's memories, and those of the agents that work for the owner (Claude, ChatGPT, Gemini): a
+[personal-hub](https://github.com/tkotosz/personal-hub)
 service built with the [Turnout](https://turnout.readthedocs.io/) framework. A memory has a kind
 (note, place, context, topic, activity, mail, person, contract, organization, coupon, bookmark), a
 title, where it came from, when and where it happened, and its kind's properties; notes, references to
 where its data lives, aliases and links to other memories. It belongs to one mind: the owner's life, or
-Claude's know-how about working with the owner. Every change is one action in a change log, with
+what one agent knows from working with the owner. Every change is one action in a change log, with
 who made it and why. It meets the platform's service contract (personal-hub
 `docs/architecture.md`, section 7).
 
@@ -15,7 +16,7 @@ who made it and why. It meets the platform's service contract (personal-hub
   transaction, sent by the worker; the events it listens to taken from its own queue and handled
   once each (tkotosz/cloudevents-outbox, `Pdo\` and `Amqp\`).
 - `GET /health`, `GET /metrics` (Prometheus text, `brain_…`), `GET /mcp-tools/admin.graphql`
-  (its tools for Claude).
+  (its tools for the agents).
 - **Logs** as JSON lines on the error output with `service`, `correlationId`, `traceId` (and
   `runId` on the line of a step that threw); the correlation id from the gateway's
   `x-correlation-id` (a PSR-15 middleware); **traces** through OpenTelemetry's PSR-15 and PDO
@@ -48,15 +49,31 @@ who made it and why. It meets the platform's service contract (personal-hub
 The brain reads and searches memories, creates, changes, deletes and restores them, keeps their
 notes, aliases, references and links, attaches files of the hub's files service, merges memories
 and undoes any change. Each change is one action in the change log. The brain announces every
-change it makes as an event, and sends the owner's memories to search. Claude uses the same
-operations as tools.
+change it makes as an event, and sends the owner's memories to search. The agents use the
+same operations as tools.
 
 ## The admin API
 
 The admin API is at `/graphql/admin`. A memory's id is its mind and its UUID: `owner/<uuid>` for
-the owner's memory, `claude/<uuid>` for Claude's. Notes, references, aliases and links have ids
-of the same form. The owner's mind holds the owner's life; Claude's mind holds Claude's know-how
-about working with the owner.
+the owner's memory, `claude/<uuid>`, `chatgpt/<uuid>` or `gemini/<uuid>` for an agent's. Notes,
+references, aliases and links have ids of the same form. The owner's mind holds the owner's life; an
+agent's holds what it knows from working with the owner.
+
+### Who reaches which mind
+
+An agent reads and changes its own mind and the owner's. Another agent's mind is to it as if it did not
+exist: `Maker::minds()` says so in one place, and everything that finds or shows memories asks it.
+
+- A memory, note, alias, reference or link of another agent is not found by its id, nor is a link of the
+  owner's that leads to one. Creating one there is refused.
+- Reading leaves out what leads there: links, where something happened or was recorded, the memory it came
+  from. A search, `brainMemoryAt` and the core hold only what the agent reaches.
+- `brainActions` lists an agent's own actions and those that touched nothing of another agent (an action's
+  reason names memories). Only those can be undone or unmerged.
+- A merge of the owner's memories takes along what another agent had linked to them, and says nothing of it.
+
+The owner, the automations and the brain itself reach every mind. A further agent is a name in `Mind`,
+`Maker` and `Caller`, the schema's enums, and a migration like `013-agents.sql`.
 
 Reading:
 
@@ -69,7 +86,7 @@ Reading:
   is within a cosine distance of 0.22 of the question (the model's distances are crowded: measured
   for the standalone brain), never a deleted one. When the embedder does not answer in 2 seconds,
   the result says `meaningSkipped` and holds what words found. The owner's mind unless `mind` says
-  otherwise; deleted ones only when asked; narrowed to a kind and to a time. Best first, 1 to 50 at
+  otherwise (`ALL`: every mind the caller reaches); deleted ones only when asked; narrowed to a kind and to a time. Best first, 1 to 50 at
   a time.
 - `brainMemories(kind, happenedFrom, happenedTo, first, after)`: the owner's memories of a kind,
   without searching for words: the one that started latest first, those without a time last, never a
@@ -94,7 +111,8 @@ Notes, aliases, links, references and files:
   Changing a note keeps who wrote it and when.
 - `addBrainAlias`, `removeBrainAlias`: another name a memory is found by. A memory has each name
   once, whatever the letters' case.
-- `linkBrainMemories`, `unlinkBrainMemories`: a link of one type, in either mind. `merged_into` is
+- `linkBrainMemories`, `unlinkBrainMemories`: a link of one type, between any two memories the
+  caller reaches. `merged_into` is
   only made by a merge. Unlinking keeps both memories.
 - `addBrainReference`, `removeBrainReference`: where a memory's data lives, as `hub://<service>/<id>`
   (`hub://activities/123`), `hub://files/<id>` or a web address. An address belongs to one memory
@@ -120,8 +138,8 @@ recorded, to undo it by; null when nothing needed to change or it was refused) a
 
 Every change is one action of whoever asked, with a `reason` and a `context` (where it was
 made). Who asked comes from the `x-hub-client` header the gateways send, never from the input:
-`claude` is Claude's, `automations` the automations service's; `admin-app`, any other value or
-no header is the owner's. The brain checks no tokens: it trusts the platform network, where only
+`claude`, `chatgpt` and `gemini` are the agents', `automations` the automations service's;
+`admin-app`, any other value or no header is the owner's. The brain checks no tokens: it trusts the platform network, where only
 the gateways and the automations app call it. The action is in the change log and can be undone.
 
 ### Proposals and the intake
@@ -251,9 +269,9 @@ exactly as a real proposal, then says what the intake would decide now: `UPDATE`
 is kept, announced or recorded. Use it to try a filter rule or a kind of record before real ones
 arrive.
 
-### Guidance for Claude
+### Guidance for the agents
 
-A memory can guide Claude, in one of two roles:
+A memory of the owner's mind can guide the agents, all of them alike, in one of two roles:
 
 - `RULE`: a way of working, read at the start of every conversation. Its text is at most 2,000
   characters; all rules in force are at most 20,000 together. (`CORE`, its earlier name, is still
@@ -265,7 +283,7 @@ It stays an ordinary memory: the title is its name, its notes (oldest first) are
 change of it is in the change log. Which memories guide, and in which words, is kept apart, in the
 `guidance` table:
 
-- `saveBrainGuidance` makes a memory (a note in Claude's mind) or changes one, and it waits.
+- `saveBrainGuidance` makes a memory (a note in the owner's mind) or changes one, and it waits.
 - `approveBrainGuidance` keeps a copy of the text the owner read, named by its `digest`. Only that copy
   (`inForce`) is to be followed. When the memory changes later, by any mutation, the copy stays in force
   and `waits` is true until the owner approves the new text.
@@ -279,15 +297,16 @@ becomes guidance.
 
 ### Votes and the core
 
-The owner and Claude vote on memories, and the memories with the highest score are the **core**
-(`brainCore`): what every conversation starts with, beside the rules. The core is knowledge, never
+The owner and the agents vote on memories, and the memories with the highest score are the **core**
+(`brainCore`): what every conversation starts with, beside the rules. A memory has one score, from
+everybody's votes; an agent's core is the best of what it reaches. The core is knowledge, never
 instructions, and nobody approves it: memories move in and out by their score.
 
 - `voteOnBrainMemories` votes up (it helped) or down (it was there and did not), 1 to 50 memories at
-  once. The owner's vote counts 3, Claude's 1; the automations and unknown clients don't vote. A second
+  once. The owner's vote counts 3, an agent's 1; the automations and unknown clients don't vote. A second
   vote by the same voter on the same day (UTC) replaces the first. `starting` gives a memory nobody has
   voted on 1 to 5 votes at once, for one moved in from elsewhere.
-- `countBrainMemoryOpening`: Claude opened a memory, which counts 0.2, once a day. A memory of the core
+- `countBrainMemoryOpening`: an agent opened a memory, which counts 0.2, once a day. A memory of the core
   gets nothing for being opened: being loaded must not keep it there.
 - A vote counts half after 60 days and nothing after a year. The score is the sum of what a memory's
   votes count now.
@@ -300,7 +319,7 @@ instructions, and nobody approves it: memories move in and out by their score.
 
 The votes are in the `votes` table and not in the change log: they change no memory.
 
-## Tools for Claude
+## Tools for the agents
 
 The tool file `mcp-tools/admin.graphql` is served at `/mcp-tools/admin.graphql`. Each tool is one
 admin operation, named `brain_…`:
@@ -320,14 +339,14 @@ admin operation, named `brain_…`:
   lives, and their gone or broken marks.
 - `brain_attach_file`: attaches a file of the files service.
 - `brain_merge_memories`, `brain_unmerge_memories`: merges and their takebacks.
-- `brain_propose_memory`: proposes a record of a hub service (for automations, not for Claude's own
+- `brain_propose_memory`: proposes a record of a hub service (for automations, not for an agent's own
   memories; `brain_create_memory` makes those).
 - `brain_proposal`: reads the receipt of a proposal, with its outcome and choices.
 - `brain_review_pile`: lists the held proposals, oldest first.
 - `brain_answer_proposal`: answers a held proposal with one of its choices.
 - `brain_dry_run_proposal`: says what the intake would decide, writing nothing.
 - `brain_filter_rules`, `brain_add_filter_rule`, `brain_remove_filter_rule`: the owner's filter rules.
-- `brain_guidance`, `brain_save_guidance`: what guides Claude; saving waits for the owner's approval.
+- `brain_guidance`, `brain_save_guidance`: what guides the agents; saving waits for the owner's approval.
 - `brain_core`, `brain_vote`, `brain_count_opening`: the core, and the votes that decide it.
 
 `tests/Ports/Http/Operations/McpToolsTest.php` checks the file against the schema: each operation
@@ -341,18 +360,18 @@ The brain announces its events as personal-hub's `contract/events.md` describes,
 documents as `contract/search.md` describes. The labels in `compose.yaml` list the events it
 publishes and consumes.
 
-Memory events: for each memory an action touched, in both minds, one event. The subject is the
+Memory events: for each memory an action touched, in every mind, one event. The subject is the
 memory's id. A touched memory is one a change touched: the memory itself, the memory a note,
 reference or alias is on, or either end of a link. A merge touches both memories.
 
 - `brain.memory.created`, `brain.memory.changed`, `brain.memory.deleted`,
   `brain.memory.restored`, `brain.memory.merged`.
-- The data is `id`, `mind`, `kind`, `actionId` and `madeBy` (`owner`, `claude`, `automations` or
-  `system`: whoever made the change, so an automation can skip its own). A merged
+- The data is `id`, `mind`, `kind`, `actionId` and `madeBy` (`owner`, an agent: `claude`,
+  `chatgpt`, `gemini`; `automations` or `system`: whoever made the change, so an automation can skip its own). A merged
   memory's event also gives `intoId`, the memory it went into.
 
 Search documents: only the owner's memories, and only those, go to the search service.
-Claude's memories never do.
+The agents' memories never do.
 
 - `brain.searchDocument.updated` carries the whole document after each change. A memory's
   document is sent again whenever the memory changes, and when it is restored.

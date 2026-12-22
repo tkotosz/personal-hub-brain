@@ -52,7 +52,7 @@ final readonly class MergeBrainMemoriesMutation
 
         return match (true) {
             $merged instanceof Merged => [
-                'memory' => $this->shapes->memoryAt($merged->summary->kept->asString()),
+                'memory' => $this->shapes->memoryAt($this->caller->maker($client), $merged->summary->kept->asString()),
                 'actionId' => $merged->action?->asString(),
                 'summary' => [
                     'movedNotes' => $merged->summary->notes,

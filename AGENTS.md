@@ -96,6 +96,11 @@ case copies its shape.
   `MemoryFields` reads a request's fields, `RecordMemory`, `RecordItem` with `ItemToRecord`,
   `CheckPointedMemories`); shared errors in `Application/Shared/Error/` (`NotFound`,
   `MemoryIsDeleted`), beside the domain's `InvalidValue` and `ChangedMeanwhile`.
+- An agent reaches its own mind and the owner's only (`Domain/Memory/Maker::minds()`, `reaches()`;
+  README "Who reaches which mind"). `Memories` and `Items` take the caller (`By`) and don't find what it
+  doesn't reach; a query's input has its `Maker $reader`, and a read model is given the minds or the
+  reader. A new use case that finds or shows memories, their titles or an action's reason does the
+  same, with a scenario in `features/agents_minds.feature`.
 - A change gives `Recorded`: the ref of what it made or changed (the memory, or the item), the
   action, and the memory it is on. Mutation payloads read `memory`; Behat Givens name things by
   `ref`.
@@ -104,9 +109,9 @@ case copies its shape.
   shape) and `Infrastructure/Memory/InMemory<Name>` over `InMemoryMemoryStore::table()`, both
   wired (`config/services.php`, `tests/TestContainer.php`) and tested by one contract test.
 - Who acts comes from `Presentation/Http/GraphQL/Caller`, never from the request's arguments:
-  from the `x-hub-client` header the gateways send (`claude`, `automations`; `admin-app`, an unknown
-  value or none is the owner). The client travels with the request (GraphQL context, given to each
-  mutation), never stored on a shared service: FrankenPHP serves many requests in one process.
+  from the `x-hub-client` header the gateways send (`claude`, `chatgpt`, `gemini`, `automations`;
+  `admin-app`, an unknown value or none is the owner). The client travels with the request (GraphQL context, given to each
+  mutation, and to each query that reads memories), never stored on a shared service: FrankenPHP serves many requests in one process.
 - Each GraphQL field is a class in `Presentation/Http/GraphQL/Fields/` (`<Field>Query`,
   `<Field>Mutation`), given to `AdminSubgraph` and listed in its resolvers. Arguments are read
   with `Arguments`, values shaped with `Shapes`, domain errors answered with `UserErrors`. Types

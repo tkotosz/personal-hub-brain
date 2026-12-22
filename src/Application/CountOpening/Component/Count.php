@@ -35,14 +35,14 @@ final readonly class Count
     /** @throws RuntimeException the store is down */
     public function __invoke(MemoryOpened $opened): OpeningSeen|InvalidValue|NotFound|MemoryIsDeleted
     {
-        $memory = $this->memories->live($opened->memory);
+        $memory = $this->memories->live($opened->by, $opened->memory);
         if (!$memory instanceof Memory) {
             return $memory;
         }
         if (
-            $opened->by->maker !== Maker::Claude
+            !$opened->by->maker->isAgent()
             || $this->core->whyNot($memory) !== null
-            || $this->core->now()->has($memory->ref)
+            || $this->core->now($opened->by->maker)->has($memory->ref)
         ) {
             return new OpeningSeen(false);
         }
