@@ -8,10 +8,16 @@ use App\Domain\Memory\Kind;
 use App\Domain\Memory\MemoryRef;
 use DateTimeImmutable;
 
-/** A memory a search found, with the text it was found in: its title, aliases, notes and evidence. */
+/**
+ * A memory a search found, with the text it was found in (its title, aliases, notes and evidence),
+ * and the branches that found it.
+ */
 final readonly class SearchHit
 {
-    /** @param list<string> $aliases */
+    /**
+     * @param list<string> $aliases
+     * @param non-empty-list<SearchBranch> $foundBy
+     */
     public function __construct(
         public MemoryRef $memory,
         public Kind $kind,
@@ -22,6 +28,7 @@ final readonly class SearchHit
         public ?DateTimeImmutable $happenedFrom,
         public ?DateTimeImmutable $happenedTo,
         public bool $deleted,
+        public array $foundBy,
     ) {
     }
 }

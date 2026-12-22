@@ -77,6 +77,8 @@ final class Layers
                 // an outcome that has no handler (Handlers)
                 Selector::classname(LogicException::class),
                 Selector::classname(DateTimeImmutable::class),
+                // the enums' own interface (SearchBranch::from())
+                Selector::classname(BackedEnum::class),
                 // the time, from the clock the container gives
                 Selector::classname(ClockInterface::class),
             )

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Presentation\Cli;
 
+use App\Presentation\Cli\EmbedAll\EmbedAllCommand;
 use App\Presentation\Cli\EmbedderServe\EmbedderServeCommand;
 use App\Presentation\Cli\Import\ImportCommand;
 use App\Presentation\Cli\ImportFilterRules\ImportFilterRulesCommand;
@@ -26,6 +27,7 @@ final readonly class Cli implements Commands
             ImportFilterRulesCommand::class,
             ProposeCommand::class,
             EmbedderServeCommand::class,
+            EmbedAllCommand::class,
         ];
     }
 }

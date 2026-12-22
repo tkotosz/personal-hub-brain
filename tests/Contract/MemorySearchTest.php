@@ -238,7 +238,9 @@ final class MemorySearchTest extends TestCase
         bool $deleted = false,
         int $most = 20,
     ): SearchFilters {
-        return new SearchFilters($words, $minds === [] ? [Mind::Owner] : $minds, $kind, $from, $to, $deleted, $most);
+        $minds = $minds === [] ? [Mind::Owner] : $minds;
+
+        return new SearchFilters($words, $minds, $kind, $from, $to, $deleted, $most, null);
     }
 
     /**

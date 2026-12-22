@@ -8,8 +8,13 @@ use App\Application\SearchMemories\Data\SearchCard;
 use App\Application\SearchMemories\Data\SearchQuery;
 use App\Application\SearchMemories\Data\SearchResults;
 use App\Application\SearchMemories\ReadModel\MemorySearch;
+use App\Application\SearchMemories\ReadModel\QuestionMeaning;
+use App\Application\SearchMemories\ReadModel\SearchBranch;
 use App\Application\SearchMemories\ReadModel\SearchFilters;
 use App\Application\SearchMemories\ReadModel\SearchHit;
+use App\Domain\Meaning\Embedder;
+use App\Domain\Meaning\EmbedderDown;
+use App\Domain\Meaning\TextRole;
 use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\Kind;
 use App\Domain\Memory\Mind;
@@ -19,16 +24,26 @@ use DateTimeImmutable;
 use RuntimeException;
 
 /**
- * The query checked, the search run, each hit made a card saying where the words are: the title,
- * an alias (named), a note, its evidence (a mail's text); "a near spelling" when only a word close
- * to one matched. 20 cards unless asked, 50 at most.
+ * The query checked; the question's meaning asked from the embedder (when it does not answer in
+ * time, the search goes on by words alone and says so); the search run, each hit made a card
+ * saying where the words are: the title, an alias (named), a note, its evidence (a mail's text);
+ * "a near spelling" when only a word close to one matched, "its meaning" when only its meaning
+ * did. 20 cards unless asked, 50 at most.
  */
 final readonly class Search
 {
     public const int USUAL = 20;
     public const int MOST = 50;
 
-    public function __construct(private MemorySearch $search)
+    /**
+     * The farthest (cosine distance) a memory's vector may be from the question's to be found by
+     * meaning: multilingual-e5's distances are crowded (unrelated texts about 0.25 apart, a known
+     * memory 0.10 to 0.25 from its question), so this keeps most known memories and leaves out most
+     * unrelated ones.
+     */
+    public const float MAX_DISTANCE = 0.22;
+
+    public function __construct(private MemorySearch $search, private Embedder $embedder)
     {
     }
 
@@ -39,7 +54,17 @@ final readonly class Search
         if ($filters instanceof InvalidValue) {
             return $filters;
         }
-        $hits = $this->search->search($filters);
+        $meaning = $this->meaning($query->words);
+        $hits = $this->search->search(new SearchFilters(
+            $filters->words,
+            $filters->minds,
+            $filters->kind,
+            $filters->from,
+            $filters->to,
+            $filters->deleted,
+            $filters->most,
+            $meaning,
+        ));
         $words = Words::of($query->words);
 
         return new SearchResults(
@@ -51,9 +76,21 @@ final readonly class Search
                 $hit->happenedTo,
                 $hit->deleted,
                 self::matchedIn($hit, $words),
+                $hit->foundBy,
             ), $hits->hits),
             $hits->total,
+            $meaning === null,
         );
+    }
+
+    /** The question's meaning, or null when the embedder did not give it. */
+    private function meaning(string $words): ?QuestionMeaning
+    {
+        try {
+            return new QuestionMeaning($this->embedder->embed(TextRole::Question, [$words])[0], self::MAX_DISTANCE);
+        } catch (EmbedderDown) {
+            return null;
+        }
     }
 
     private static function filters(SearchQuery $query): SearchFilters|InvalidValue
@@ -87,7 +124,7 @@ final readonly class Search
             return new InvalidValue('most', 'is not 1 to ' . self::MOST);
         }
 
-        return new SearchFilters($query->words, $minds, $kind, $from, $to, $query->deleted, $most);
+        return new SearchFilters($query->words, $minds, $kind, $from, $to, $query->deleted, $most, null);
     }
 
     private static function moment(?string $moment, string $field): DateTimeImmutable|InvalidValue|null
@@ -117,7 +154,11 @@ final readonly class Search
             $in[] = 'its evidence';
         }
 
-        return $in === [] ? ['a near spelling'] : $in;
+        if ($in !== []) {
+            return $in;
+        }
+
+        return $hit->foundBy === [SearchBranch::Meaning] ? ['its meaning'] : ['a near spelling'];
     }
 
     /**

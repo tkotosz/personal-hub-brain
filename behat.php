@@ -15,6 +15,8 @@ use App\Tests\Application\ChangeNoteContext;
 use App\Tests\Application\CreateMemoryContext;
 use App\Tests\Application\DeleteMemoryContext;
 use App\Tests\Application\DryRunProposalContext;
+use App\Tests\Application\EmbedAllAgainContext;
+use App\Tests\Application\EmbedMemoriesContext;
 use App\Tests\Application\EmbedTextContext;
 use App\Tests\Application\FilterRulesContext;
 use App\Tests\Application\GetMemoryContext;
@@ -24,6 +26,7 @@ use App\Tests\Application\IntakeContext;
 use App\Tests\Application\LinkMemoriesContext;
 use App\Tests\Application\ListFilterRulesContext;
 use App\Tests\Application\MarkReferenceContext;
+use App\Tests\Application\MeaningContext;
 use App\Tests\Application\MemoriesContext;
 use App\Tests\Application\MergeMemoriesContext;
 use App\Tests\Application\ProcessCandidatesContext;
@@ -65,6 +68,7 @@ return new Config()->withProfile(
             ChangeLogContext::class,
             RefusalsContext::class,
             IntakeContext::class,
+            MeaningContext::class,
             // one per use case
             CreateMemoryContext::class,
             GetMemoryContext::class,
@@ -104,6 +108,8 @@ return new Config()->withProfile(
             DryRunProposalContext::class,
             ProposeFromFileContext::class,
             EmbedTextContext::class,
+            EmbedMemoriesContext::class,
+            EmbedAllAgainContext::class,
         ),
     ),
 );

@@ -10,6 +10,7 @@ use App\Domain\ChangeLog\Announcements;
 use App\Domain\ChangeLog\ChangedMeanwhile;
 use App\Domain\ChangeLog\MemoryNow;
 use App\Domain\ChangeLog\RecordedAction;
+use App\Domain\ChangeLog\RowChange;
 use App\Domain\ChangeLog\RowKey;
 use App\Domain\ChangeLog\Table;
 use App\Domain\Memory\Alias;
@@ -48,6 +49,19 @@ final class InMemoryMemoryStore implements MemoryStore
 
     /** @var int<0, max> */
     private int $made = 0;
+
+    private InMemoryVectorLedger $vectors;
+
+    public function __construct()
+    {
+        $this->vectors = new InMemoryVectorLedger();
+    }
+
+    /** The vectors' staleness and the vectors kept: every change to a memory, its notes or its aliases marks it. */
+    public function vectorLedger(): InMemoryVectorLedger
+    {
+        return $this->vectors;
+    }
 
     public function nextId(): Id
     {
@@ -185,6 +199,12 @@ final class InMemoryMemoryStore implements MemoryStore
                 unset($this->rows[$key->table->value][$key->mind->value][$key->id->asString()]);
             } else {
                 $this->rows[$key->table->value][$key->mind->value][$key->id->asString()] = $change->after;
+            }
+        }
+        foreach ($changes as $change) {
+            $memory = self::memoryOf($change);
+            if ($memory !== null) {
+                $this->vectors->stale($memory);
             }
         }
         $this->log[] = new RecordedAction($action, $changes, null);
@@ -335,6 +355,22 @@ final class InMemoryMemoryStore implements MemoryStore
         }
 
         return false;
+    }
+
+    /** The memory a change to it, its notes or its aliases belongs to; none for other tables. */
+    private static function memoryOf(RowChange $change): ?MemoryRef
+    {
+        $key = $change->key;
+        if ($key->table === Table::Memories) {
+            return new MemoryRef($key->mind, $key->id);
+        }
+        if ($key->table !== Table::Notes && $key->table !== Table::Aliases) {
+            return null;
+        }
+        $row = $change->after ?? $change->before ?? [];
+        $id = Id::from(is_string($row['memory_id'] ?? null) ? $row['memory_id'] : '');
+
+        return $id instanceof Id ? new MemoryRef($key->mind, $id) : null;
     }
 
     /**

@@ -58,7 +58,7 @@ query BrainSearch(
   $deleted: Boolean,
   $first: Int
 )
-@mcpTool(name: "brain_search", description: "Finds memories by words: in their title, their aliases, their notes and their evidence; any language, accents optional, other word forms and words inside longer ones too; best first. Finds by words only, not by meaning. words is what to look for. mind: OWNER (the default), CLAUDE (Claude's own know-how) or BOTH. kind narrows to one kind (note, place, context, topic, activity, mail, person, contract, organization). happenedFrom and happenedTo (ISO 8601, either may be left out) keep the memories that happened in that span. deleted true includes deleted memories. first is how many hits: 20 by default, 50 at most. Answers the total and the hits, each with its memory (id, kind, title, happenedFrom, deleted) and matchedIn (where the words matched: title, an alias, a note, its evidence, or a near spelling). Read one hit with brain_get_memory.") {
+@mcpTool(name: "brain_search", description: "Finds memories by words (in their title, their aliases, their notes and their evidence; any language, accents optional, other word forms and words inside longer ones too) and by meaning (an English question finds a Hungarian memory, and the reverse, though no word is shared), fused, best first; a memory found both ways comes first. words is what to look for. mind: OWNER (the default), CLAUDE (Claude's own know-how) or BOTH. kind narrows to one kind (note, place, context, topic, activity, mail, person, contract, organization). happenedFrom and happenedTo (ISO 8601, either may be left out) keep the memories that happened in that span. deleted true includes deleted memories. first is how many hits: 20 by default, 50 at most. Answers the total and the hits, each with its memory (id, kind, title, happenedFrom, deleted) and matchedIn (where the words matched: title, an alias, a note, its evidence, a near spelling, or its meaning when only that found it). meaningSkipped true means the embedder did not answer and the hits are found by words alone: ask again a little later. Read one hit with brain_get_memory.") {
   brainSearch(
     words: $words,
     mind: $mind,
@@ -69,6 +69,7 @@ query BrainSearch(
     first: $first
   ) {
     total
+    meaningSkipped
     hits {
       matchedIn
       memory { id kind title happenedFrom deleted }

@@ -10,6 +10,7 @@ use App\Application\SearchMemories\ReadModel\MemorySearch;
 use App\Domain\Intake\Candidates;
 use App\Domain\Intake\FilterRules;
 use App\Domain\Meaning\Embedder;
+use App\Domain\Meaning\MemoryVectors;
 use App\Domain\Meaning\TextModel;
 use App\Domain\Memory\MemoryStore;
 use App\Infrastructure\Memory\InMemoryActionHistory;
@@ -17,6 +18,7 @@ use App\Infrastructure\Memory\InMemoryCandidates;
 use App\Infrastructure\Memory\InMemoryFilterRules;
 use App\Infrastructure\Memory\InMemoryMemorySearch;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
+use App\Infrastructure\Memory\InMemoryMemoryVectors;
 use App\Infrastructure\Memory\InMemoryMemoryViews;
 use App\Tests\Support\SettableClock;
 use App\Tests\Support\TestEmbedder;
@@ -63,6 +65,7 @@ final class TestContainer
             MemoryViews::class => new InMemoryMemoryViews($memories),
             ActionHistory::class => new InMemoryActionHistory($memories),
             MemorySearch::class => new InMemoryMemorySearch($memories),
+            MemoryVectors::class => new InMemoryMemoryVectors($memories),
             InMemoryCandidates::class => $candidates,
             Candidates::class => $candidates,
             InMemoryFilterRules::class => $rules,

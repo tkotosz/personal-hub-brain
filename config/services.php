@@ -14,6 +14,7 @@ use App\Application\SearchMemories\ReadModel\MemorySearch;
 use App\Domain\Intake\Candidates;
 use App\Domain\Intake\FilterRules;
 use App\Domain\Meaning\Embedder;
+use App\Domain\Meaning\MemoryVectors;
 use App\Domain\Meaning\TextModel;
 use App\Domain\Memory\MemoryStore;
 use App\Infrastructure\Embedder\E5Model;
@@ -25,6 +26,7 @@ use App\Infrastructure\Postgres\PostgresCandidates;
 use App\Infrastructure\Postgres\PostgresFilterRules;
 use App\Infrastructure\Postgres\PostgresMemorySearch;
 use App\Infrastructure\Postgres\PostgresMemoryStore;
+use App\Infrastructure\Postgres\PostgresMemoryVectors;
 use App\Infrastructure\Postgres\PostgresMemoryViews;
 use App\Presentation\Cli\Cli;
 use App\Presentation\Http\Api;
@@ -82,6 +84,8 @@ return [
     MemoryViews::class => PostgresMemoryViews::class,
     ActionHistory::class => PostgresActionHistory::class,
     MemorySearch::class => PostgresMemorySearch::class,
+    // each memory's vector of meaning, kept up to date by the worker
+    MemoryVectors::class => PostgresMemoryVectors::class,
     // what hub services propose, waiting for the intake
     Candidates::class => PostgresCandidates::class,
     ClockInterface::class => SystemClock::class,

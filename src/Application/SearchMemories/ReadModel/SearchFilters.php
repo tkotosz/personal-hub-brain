@@ -8,7 +8,10 @@ use App\Domain\Memory\Kind;
 use App\Domain\Memory\Mind;
 use DateTimeImmutable;
 
-/** The search's words and filters, checked: the minds to look in, a kind, a span, deleted ones too, how many. */
+/**
+ * The search's words and filters, checked: the minds to look in, a kind, a span, deleted ones too, how many;
+ * and the question's meaning, when the embedder gave it (null: words only).
+ */
 final readonly class SearchFilters
 {
     /**
@@ -23,6 +26,7 @@ final readonly class SearchFilters
         public ?DateTimeImmutable $to,
         public bool $deleted,
         public int $most,
+        public ?QuestionMeaning $meaning,
     ) {
     }
 }

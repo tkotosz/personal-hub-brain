@@ -7,6 +7,7 @@ namespace App\Tests\Ports\Http\GraphQL;
 use App\Application\SearchMemories\Data\SearchCard;
 use App\Application\SearchMemories\Data\SearchQuery;
 use App\Application\SearchMemories\Data\SearchResults;
+use App\Application\SearchMemories\ReadModel\SearchBranch;
 use App\Application\SearchMemories\SearchMemories;
 use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\Kind;
@@ -27,11 +28,11 @@ final class BrainSearchQueryTest extends TestCase
     private const string QUERY = 'query($words: String!, $mind: BrainSearchMind, $kind: BrainKind, $from: DateTime,'
         . ' $to: DateTime, $deleted: Boolean, $first: Int) { brainSearch(words: $words, mind: $mind, kind: $kind,'
         . ' happenedFrom: $from, happenedTo: $to, deleted: $deleted, first: $first)'
-        . ' { hits { memory { id kind title happenedFrom deleted } matchedIn } total } }';
+        . ' { hits { memory { id kind title happenedFrom deleted } matchedIn } total meaningSkipped } }';
 
     public function testTheArgumentsAreTheQueryAsked(): void
     {
-        $search = StandIn::giving(new SearchResults([], 0));
+        $search = StandIn::giving(new SearchResults([], 0, false));
 
         GraphQLPort::send(GraphQLPort::query(self::QUERY, [
             'words' => 'vízóra',
@@ -51,7 +52,7 @@ final class BrainSearchQueryTest extends TestCase
 
     public function testWhatIsLeftOutIsTheOwnersMindNotDeletedAndTheUsualNumber(): void
     {
-        $search = StandIn::giving(new SearchResults([], 0));
+        $search = StandIn::giving(new SearchResults([], 0, false));
 
         GraphQLPort::send(GraphQLPort::query(self::QUERY, ['words' => 'vízóra']), [SearchMemories::class => $search]);
 
@@ -63,7 +64,7 @@ final class BrainSearchQueryTest extends TestCase
         $results = new SearchResults([
             self::card('Vízóra leolvasás', Kind::Topic, ['title'], '2026-03-01T10:00:00Z', false),
             self::card('Kerékpár', Kind::Note, ['alias "bike"', 'a note'], null, true),
-        ], 7);
+        ], 7, true);
 
         $answer = GraphQLPort::send(
             GraphQLPort::query(self::QUERY, ['words' => 'x']),
@@ -94,6 +95,7 @@ final class BrainSearchQueryTest extends TestCase
                 ],
             ],
             'total' => 7,
+            'meaningSkipped' => true,
         ]]], Responses::json($answer));
     }
 
@@ -147,6 +149,7 @@ final class BrainSearchQueryTest extends TestCase
             $moment,
             $deleted,
             $matchedIn,
+            [SearchBranch::Spelling],
         );
     }
 }
