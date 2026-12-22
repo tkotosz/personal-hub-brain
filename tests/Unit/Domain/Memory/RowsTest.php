@@ -30,7 +30,7 @@ final class RowsTest extends TestCase
             new InvalidValue(
                 'kind',
                 '"recipe" is not a kind: note, place, context, topic, activity, mail, person, contract, '
-                    . 'organization, coupon',
+                    . 'organization, coupon, bookmark',
             ),
         ];
         yield 'an empty title' => [['title' => '   '], new InvalidValue('title', 'is empty')];

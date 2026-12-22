@@ -34,6 +34,8 @@ enum Kind: string
     case Organization = 'organization';
     /** a store's coupon, valid for the time that is its when; its barcode to show at the till */
     case Coupon = 'coupon';
+    /** a web page kept to find again (an article, a video, a shop): its address is its reference */
+    case Bookmark = 'bookmark';
 
     /** An activity's properties: the sport is required, every other one is a number, 0 or more. */
     public const array ACTIVITY_NUMBERS = [

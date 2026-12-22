@@ -37,6 +37,11 @@ enum BrainKind {
   ean13, qr), minimum_spend, paper_only and used_on (YYYY-MM-DD) when known.
   """
   COUPON
+  """
+  A web page kept to find again (an article, a video, a shop): the page's title, and its address as
+  the memory's reference (addBrainReference). site in the properties is its host, for lists.
+  """
+  BOOKMARK
 }
 
 "Whose hand made a memory, a note, a link or a change."
@@ -742,6 +747,11 @@ type Query {
   ): BrainSearchResult!
   "One memory with everything it has, deleted or not; null when there is none."
   brainMemory(id: ID!): BrainMemory
+  """
+  The memory whose reference has exactly this address (a web page, `hub://files/<id>`), deleted or
+  not, in either mind; null when none has it. An address belongs to one memory at most.
+  """
+  brainMemoryAt(address: String!): BrainMemory
   """
   The owner's memories of a kind, without searching for words: the one that started latest first,
   those without a time last, never a deleted one. `happenedFrom` and `happenedTo` (either end open)

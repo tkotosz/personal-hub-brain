@@ -15,7 +15,7 @@ use function Safe\json_decode;
 
 /**
  * The kinds of memory and the properties the database takes for each (`brain_properties_valid`,
- * migrations/010-coupons.sql), on the tests' own database; and `Kind` takes the same ones.
+ * migrations/012-bookmarks.sql), on the tests' own database; and `Kind` takes the same ones.
  */
 final class KindPropertiesTest extends TestCase
 {
@@ -32,8 +32,7 @@ final class KindPropertiesTest extends TestCase
     /** @return iterable<string, array{string, string, bool}> */
     public static function properties(): iterable
     {
-        $free = ['note', 'topic', 'context', 'place', 'mail', 'person', 'organization', 'contract', 'coupon'];
-        foreach ($free as $kind) {
+        foreach (array_diff(array_column(Kind::cases(), 'value'), ['activity']) as $kind) {
             yield "a $kind without properties" => [$kind, '{}', true];
         }
         yield 'a note with any properties' => ['note', '{"pace": -1}', true];
@@ -83,6 +82,7 @@ final class KindPropertiesTest extends TestCase
         yield 'contract: a number that is a number' => ['contract', '{"number": 90000000001}', false];
         yield 'contract: a number that is null' => ['contract', '{"number": null}', false];
 
+        yield 'bookmark: its site' => ['bookmark', '{"site": "example.com"}', true];
         yield 'coupon: everything' => ['coupon', '{"barcode": "0012345678905", "barcode_format": "ean13",'
             . ' "minimum_spend": 5000, "paper_only": true, "used_on": "2026-01-09"}', true];
         yield 'coupon: a property not checked' => ['coupon', '{"discount": -1}', true];
