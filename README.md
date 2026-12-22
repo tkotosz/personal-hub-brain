@@ -2,9 +2,9 @@
 
 The owner's memories, and Claude's: a [personal-hub](https://github.com/tkotosz/personal-hub)
 service built with the [Turnout](https://turnout.readthedocs.io/) framework. A memory has a kind
-(note, place, context, topic, activity, mail, person, contract, organization), a title, where it
-came from, when and where it happened, and its kind's properties; notes, references to where its
-data lives, aliases and links to other memories. It belongs to one mind: the owner's life, or
+(note, place, context, topic, activity, mail, person, contract, organization, coupon), a title,
+where it came from, when and where it happened, and its kind's properties; notes, references to
+where its data lives, aliases and links to other memories. It belongs to one mind: the owner's life, or
 Claude's know-how about working with the owner. Every change is one action in a change log, with
 who made it and why. It meets the platform's service contract (personal-hub
 `docs/architecture.md`, section 7).
@@ -69,6 +69,10 @@ Reading:
   the result says `meaningSkipped` and holds what words found. The owner's mind unless `mind` says
   otherwise; deleted ones only when asked; narrowed to a kind and to a time. Best first, 1 to 50 at
   a time.
+- `brainMemories(kind, happenedFrom, happenedTo, first, after)`: the owner's memories of a kind,
+  without searching for words: the one that started latest first, those without a time last, never a
+  deleted one, a page at a time. Narrowed to a time, those whose own time meets it: `happenedFrom`
+  now gives the ones not over yet.
 - `brainActions(first, after)`: the change log, newest first, a page at a time.
 
 Memories:

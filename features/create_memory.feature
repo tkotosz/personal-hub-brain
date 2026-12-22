@@ -4,10 +4,11 @@ Feature: Create a memory
   I want to make a memory of it
 
   Rules:
-    - A memory has a kind (note, place, context, topic, activity, mail, person, contract or organization), a title and an origin: where it came from.
+    - A memory has a kind (note, place, context, topic, activity, mail, person, contract, organization or coupon), a title and an origin: where it came from.
     - An activity's properties say its sport; the others are numbers, 0 or more, of a fixed list (distance_m, elapsed_s, moving_s, elevation_gain_m, elevation_loss_m, avg_speed_mps, max_speed_mps, avg_hr, max_hr, calories).
     - A person's birthday, when given, is a day of the year as MM-DD (29 February too); the year they were born, when given, a whole number from 1900. Nothing else about a person is required or checked.
     - A contract's number, when given, is text as the provider writes it, not empty; nothing else about a contract or an organization is required or checked.
+    - A coupon's barcode, when given, is the text it holds, not empty, with its format (code128, ean13 or qr); the least to spend a whole number, 0 or more; whether only the paper one is accepted true or false; the day it was used YYYY-MM-DD. Nothing else about a coupon is required or checked.
     - It belongs to one mind: the owner's, unless Claude keeps it in its own.
     - Where it happened or was recorded, and where it came from, are memories that exist and are not deleted.
     - When it happened is a moment, or a span that does not end before it starts.
@@ -56,7 +57,7 @@ Feature: Create a memory
 
   Scenario: A kind the brain doesn't know is refused
     When the owner makes a recipe called "Lecsó"
-    Then it is refused because kind "recipe" is not a kind: note, place, context, topic, activity, mail, person, contract, organization
+    Then it is refused because kind "recipe" is not a kind: note, place, context, topic, activity, mail, person, contract, organization, coupon
 
   Scenario: An activity says its sport, and its other properties are numbers
     When the owner makes a activity called "Evening walk"
@@ -116,6 +117,34 @@ Feature: Create a memory
     Then it is refused because properties of a contract: "number" is not text as the provider writes it
     When the owner makes a contract called "Car insurance" with the number 90000000001 written as a number
     Then it is refused because properties of a contract: "number" is not text as the provider writes it
+
+  Scenario: A coupon with its barcode, used later
+    When the owner makes a coupon called "Example store: 500 off" with the properties:
+      """
+      {"barcode": "0012345678905", "barcode_format": "ean13", "minimum_spend": 5000, "paper_only": true, "used_on": "2026-01-10"}
+      """
+    Then there is a coupon called "Example store: 500 off" in the owner's mind, made by the owner
+
+  Scenario: A coupon needs no properties
+    When the owner makes a coupon called "Example store: a free coffee"
+    Then there is a coupon called "Example store: a free coffee" in the owner's mind, made by the owner
+
+  Scenario Outline: A coupon's properties are checked
+    When the owner makes a coupon called "Example store: 500 off" with the properties:
+      """
+      <properties>
+      """
+    Then it is refused because properties of a coupon: <problem>
+    And nothing is recorded
+
+    Examples:
+      | properties                                    | problem                                                  |
+      | {"barcode": " ", "barcode_format": "qr"}      | "barcode" is not the text the barcode holds              |
+      | {"barcode": "12345", "barcode_format": "upc"} | "barcode_format" is not one of code128, ean13, qr        |
+      | {"barcode": "12345"}                          | "barcode" and "barcode_format" go together               |
+      | {"minimum_spend": 99.5}                       | "minimum_spend" is not a whole number, 0 or more         |
+      | {"paper_only": "yes"}                         | "paper_only" is not true or false                        |
+      | {"used_on": "2026-02-30"}                     | "used_on" is not a day as YYYY-MM-DD (2026-01-09)        |
 
   Scenario: A memory without a title or an origin is refused
     When the owner makes a note called " "

@@ -28,6 +28,7 @@ use App\Tests\Application\IntakeContext;
 use App\Tests\Application\LinkMemoriesContext;
 use App\Tests\Application\ListFilterRulesContext;
 use App\Tests\Application\ListGuidanceContext;
+use App\Tests\Application\ListMemoriesContext;
 use App\Tests\Application\MarkReferenceContext;
 use App\Tests\Application\MeaningContext;
 use App\Tests\Application\MemoriesContext;
@@ -79,6 +80,7 @@ return new Config()->withProfile(
             CreateMemoryContext::class,
             GetMemoryContext::class,
             SearchMemoriesContext::class,
+            ListMemoriesContext::class,
             RecentActionsContext::class,
             UndoActionContext::class,
             AddNoteContext::class,

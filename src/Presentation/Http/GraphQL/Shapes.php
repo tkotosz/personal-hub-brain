@@ -98,6 +98,19 @@ final readonly class Shapes
         ];
     }
 
+    /** @return array<string, mixed> a BrainListedMemory */
+    public static function listed(Memory $memory): array
+    {
+        return [
+            'id' => $memory->ref->asString(),
+            'kind' => self::enum($memory->kind->value),
+            'title' => $memory->title,
+            'happenedFrom' => self::optionalTime($memory->happenedAt?->from),
+            'happenedTo' => self::optionalTime($memory->happenedAt?->to),
+            'properties' => self::object($memory->properties),
+        ];
+    }
+
     /** @return array<string, mixed> */
     public static function note(Note $note): array
     {

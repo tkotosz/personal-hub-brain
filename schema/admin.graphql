@@ -32,6 +32,11 @@ enum BrainKind {
   CONTRACT
   "A company or an authority on the other side of contracts (a bank, an insurer)."
   ORGANIZATION
+  """
+  A store's coupon, valid from happenedFrom to happenedTo: barcode with its barcode_format (code128,
+  ean13, qr), minimum_spend, paper_only and used_on (YYYY-MM-DD) when known.
+  """
+  COUPON
 }
 
 "Whose hand made a memory, a note, a link or a change."
@@ -211,6 +216,23 @@ type BrainAction {
   undoneBy: ID
   "How many rows (memories, notes, aliases, references, links) it changed."
   changedRows: Int!
+}
+
+type BrainMemoryConnection {
+  nodes: [BrainListedMemory!]!
+  pageInfo: PageInfo!
+  "How many memories match in all."
+  totalCount: Int!
+}
+
+"A memory in a list: what it is, when it happened and its properties; `brainMemory` gives the rest."
+type BrainListedMemory {
+  id: ID!
+  kind: BrainKind!
+  title: String!
+  happenedFrom: DateTime
+  happenedTo: DateTime
+  properties: JSON!
 }
 
 type BrainActionConnection {
@@ -720,6 +742,19 @@ type Query {
   ): BrainSearchResult!
   "One memory with everything it has, deleted or not; null when there is none."
   brainMemory(id: ID!): BrainMemory
+  """
+  The owner's memories of a kind, without searching for words: the one that started latest first,
+  those without a time last, never a deleted one. `happenedFrom` and `happenedTo` (either end open)
+  keep the memories whose time meets that span: `happenedFrom` now gives those not over yet. `first`
+  20 when left out, at most 100; `after` is the previous page's `endCursor`.
+  """
+  brainMemories(
+    kind: BrainKind!
+    happenedFrom: DateTime
+    happenedTo: DateTime
+    first: Int
+    after: String
+  ): BrainMemoryConnection!
   """
   The change log's actions, newest first, a page at a time: `first` 20 when left out, at most 100;
   `after` is the previous page's `endCursor`.

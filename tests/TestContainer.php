@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests;
 
 use App\Application\GetMemory\ReadModel\MemoryViews;
+use App\Application\ListMemories\ReadModel\MemoryList;
 use App\Application\RecentActions\ReadModel\ActionHistory;
 use App\Application\SearchMemories\ReadModel\MemorySearch;
 use App\Domain\Guidance\GuidanceBook;
@@ -20,6 +21,7 @@ use App\Infrastructure\Memory\InMemoryAtomically;
 use App\Infrastructure\Memory\InMemoryCandidates;
 use App\Infrastructure\Memory\InMemoryFilterRules;
 use App\Infrastructure\Memory\InMemoryGuidanceBook;
+use App\Infrastructure\Memory\InMemoryMemoryList;
 use App\Infrastructure\Memory\InMemoryMemorySearch;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
 use App\Infrastructure\Memory\InMemoryMemoryVectors;
@@ -67,6 +69,7 @@ final class TestContainer
             InMemoryMemoryStore::class => $memories,
             MemoryStore::class => $memories,
             MemoryViews::class => new InMemoryMemoryViews($memories),
+            MemoryList::class => new InMemoryMemoryList($memories),
             ActionHistory::class => new InMemoryActionHistory($memories),
             MemorySearch::class => new InMemoryMemorySearch($memories),
             MemoryVectors::class => new InMemoryMemoryVectors($memories),

@@ -11,6 +11,7 @@ use App\Domain\Memory\Json;
 use App\Domain\Memory\Maker;
 use App\Domain\Memory\Moment;
 use Behat\Behat\Context\Context;
+use Behat\Gherkin\Node\PyStringNode;
 use Behat\Step\Then;
 use Behat\Step\When;
 use Safe\DateTimeImmutable;
@@ -83,6 +84,14 @@ final class CreateMemoryContext implements Context
     public function theOwnerMakesAContractWithANumber(string $title, int $number): void
     {
         $this->make('contract', $title, ['number' => $number]);
+    }
+
+    #[When('the owner makes a coupon called :title with the properties:')]
+    public function theOwnerMakesACoupon(string $title, PyStringNode $json): void
+    {
+        $decoded = json_decode($json->getRaw(), true);
+        Assert::isMap($decoded);
+        $this->make('coupon', $title, $decoded);
     }
 
     #[Then(':title has the properties :json')]

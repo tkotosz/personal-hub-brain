@@ -32,12 +32,17 @@ enum Kind: string
     case Contract = 'contract';
     /** a company or an authority on the other side of contracts (a bank, an insurer, the tax office) */
     case Organization = 'organization';
+    /** a store's coupon, valid for the time that is its when; its barcode to show at the till */
+    case Coupon = 'coupon';
 
     /** An activity's properties: the sport is required, every other one is a number, 0 or more. */
     public const array ACTIVITY_NUMBERS = [
         'distance_m', 'elapsed_s', 'moving_s', 'elevation_gain_m', 'elevation_loss_m', 'avg_speed_mps',
         'max_speed_mps', 'avg_hr', 'max_hr', 'calories',
     ];
+
+    /** The barcodes a coupon may have. */
+    public const array BARCODE_FORMATS = ['code128', 'ean13', 'qr'];
 
     /** The refusal of a name that is no kind: the name given, and the kinds there are. */
     public static function refused(string $name): InvalidValue
@@ -69,6 +74,7 @@ enum Kind: string
             self::Activity => self::activityProblem($properties),
             self::Person => self::personProblem($properties),
             self::Contract => self::contractProblem($properties),
+            self::Coupon => self::couponProblem($properties),
             default => null,
         };
     }
@@ -106,6 +112,49 @@ enum Kind: string
         }
 
         return null;
+    }
+
+    /**
+     * A coupon's barcode, when given, is the text it holds, not empty, with its format; the least to
+     * spend a whole number, 0 or more; whether only the paper one is accepted true or false; the day
+     * it was used YYYY-MM-DD. Other properties are not checked.
+     *
+     * @param array<string, mixed> $properties
+     */
+    private static function couponProblem(array $properties): ?InvalidValue
+    {
+        $barcode = $properties['barcode'] ?? null;
+        if (array_key_exists('barcode', $properties) && (!is_string($barcode) || trim($barcode, ' ') === '')) {
+            return new InvalidValue('properties', 'of a coupon: "barcode" is not the text the barcode holds');
+        }
+        $format = $properties['barcode_format'] ?? null;
+        if (array_key_exists('barcode_format', $properties) && !in_array($format, self::BARCODE_FORMATS, true)) {
+            return new InvalidValue('properties', 'of a coupon: "barcode_format" is not one of '
+                . implode(', ', self::BARCODE_FORMATS));
+        }
+        if (($barcode === null) !== ($format === null)) {
+            return new InvalidValue('properties', 'of a coupon: "barcode" and "barcode_format" go together');
+        }
+        $minimum = $properties['minimum_spend'] ?? null;
+        if (array_key_exists('minimum_spend', $properties) && (!is_int($minimum) || $minimum < 0)) {
+            return new InvalidValue('properties', 'of a coupon: "minimum_spend" is not a whole number, 0 or more');
+        }
+        if (array_key_exists('paper_only', $properties) && !is_bool($properties['paper_only'])) {
+            return new InvalidValue('properties', 'of a coupon: "paper_only" is not true or false');
+        }
+        if (array_key_exists('used_on', $properties) && !self::isDay($properties['used_on'])) {
+            return new InvalidValue('properties', 'of a coupon: "used_on" is not a day as YYYY-MM-DD (2026-01-09)');
+        }
+
+        return null;
+    }
+
+    /** Whether this is YYYY-MM-DD naming a day that exists, in the year 1000 or later. */
+    private static function isDay(mixed $day): bool
+    {
+        $parsed = is_string($day) ? DateTimeImmutable::createFromFormat('!Y-m-d', $day) : false;
+
+        return $parsed !== false && $parsed->format('Y-m-d') === $day && $day >= '1000-01-01';
     }
 
     /** Whether this is MM-DD naming a day that is in some year: a day of 2000, which has a 29 February. */
