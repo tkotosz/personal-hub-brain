@@ -110,7 +110,8 @@ final class SearchTest extends TestCase
             self::query(kind: 'recipe'),
             new InvalidValue(
                 'kind',
-                '"recipe" is not a kind: note, place, context, topic, activity, mail, person, contract, organization',
+                '"recipe" is not a kind: note, place, context, topic, activity, mail, person, contract, '
+                    . 'organization, coupon',
             ),
         ];
         yield 'no such mind' => [

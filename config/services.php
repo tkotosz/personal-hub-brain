@@ -9,6 +9,7 @@ use App\Application\Intake\BuiltInRules;
 use App\Application\Intake\ByFilterRules;
 use App\Application\Intake\Classifiers;
 use App\Application\Intake\KnownReference;
+use App\Application\ListMemories\ReadModel\MemoryList;
 use App\Application\RecentActions\ReadModel\ActionHistory;
 use App\Application\SearchMemories\ReadModel\MemorySearch;
 use App\Domain\Guidance\GuidanceBook;
@@ -28,6 +29,7 @@ use App\Infrastructure\Postgres\PostgresAtomically;
 use App\Infrastructure\Postgres\PostgresCandidates;
 use App\Infrastructure\Postgres\PostgresFilterRules;
 use App\Infrastructure\Postgres\PostgresGuidanceBook;
+use App\Infrastructure\Postgres\PostgresMemoryList;
 use App\Infrastructure\Postgres\PostgresMemorySearch;
 use App\Infrastructure\Postgres\PostgresMemoryStore;
 use App\Infrastructure\Postgres\PostgresMemoryVectors;
@@ -86,6 +88,7 @@ return [
     // the memories and the change log, in PostgreSQL; the read models of the same tables
     MemoryStore::class => PostgresMemoryStore::class,
     MemoryViews::class => PostgresMemoryViews::class,
+    MemoryList::class => PostgresMemoryList::class,
     ActionHistory::class => PostgresActionHistory::class,
     MemorySearch::class => PostgresMemorySearch::class,
     // each memory's vector of meaning, kept up to date by the worker

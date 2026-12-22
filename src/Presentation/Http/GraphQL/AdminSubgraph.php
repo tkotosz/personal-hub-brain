@@ -15,6 +15,7 @@ use App\Presentation\Http\GraphQL\Fields\BrainActionsQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainDryRunProposalQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainFilterRulesQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainGuidanceQuery;
+use App\Presentation\Http\GraphQL\Fields\BrainMemoriesQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainMemoryQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainProposalQuery;
 use App\Presentation\Http\GraphQL\Fields\BrainReviewPileQuery;
@@ -54,6 +55,7 @@ final class AdminSubgraph
     public function __construct(
         private readonly BrainSearchQuery $brainSearch,
         private readonly BrainMemoryQuery $brainMemory,
+        private readonly BrainMemoriesQuery $brainMemories,
         private readonly BrainActionsQuery $brainActions,
         private readonly BrainProposalQuery $brainProposal,
         private readonly BrainReviewPileQuery $brainReviewPile,
@@ -95,6 +97,7 @@ final class AdminSubgraph
             resolvers: [
                 'Query.brainSearch' => fn (mixed $root, array $args): array => ($this->brainSearch)($args),
                 'Query.brainMemory' => fn (mixed $root, array $args): ?array => ($this->brainMemory)($args),
+                'Query.brainMemories' => fn (mixed $root, array $args): array => ($this->brainMemories)($args),
                 'Query.brainActions' => fn (mixed $root, array $args): array => ($this->brainActions)($args),
                 'Query.brainProposal' => fn (mixed $root, array $args): ?array => ($this->brainProposal)($args),
                 'Query.brainReviewPile' => fn (mixed $root, array $args): array => ($this->brainReviewPile)($args),

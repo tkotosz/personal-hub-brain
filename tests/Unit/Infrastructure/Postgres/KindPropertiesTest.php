@@ -15,7 +15,7 @@ use function Safe\json_decode;
 
 /**
  * The kinds of memory and the properties the database takes for each (`brain_properties_valid`,
- * migrations/003-memory-store.sql), on the tests' own database; and `Kind` takes the same ones.
+ * migrations/010-coupons.sql), on the tests' own database; and `Kind` takes the same ones.
  */
 final class KindPropertiesTest extends TestCase
 {
@@ -32,7 +32,8 @@ final class KindPropertiesTest extends TestCase
     /** @return iterable<string, array{string, string, bool}> */
     public static function properties(): iterable
     {
-        foreach (['note', 'topic', 'context', 'place', 'mail', 'person', 'organization', 'contract'] as $kind) {
+        $free = ['note', 'topic', 'context', 'place', 'mail', 'person', 'organization', 'contract', 'coupon'];
+        foreach ($free as $kind) {
             yield "a $kind without properties" => [$kind, '{}', true];
         }
         yield 'a note with any properties' => ['note', '{"pace": -1}', true];
@@ -81,6 +82,35 @@ final class KindPropertiesTest extends TestCase
         yield 'contract: spaces' => ['contract', '{"number": "  "}', false];
         yield 'contract: a number that is a number' => ['contract', '{"number": 90000000001}', false];
         yield 'contract: a number that is null' => ['contract', '{"number": null}', false];
+
+        yield 'coupon: everything' => ['coupon', '{"barcode": "0012345678905", "barcode_format": "ean13",'
+            . ' "minimum_spend": 5000, "paper_only": true, "used_on": "2026-01-09"}', true];
+        yield 'coupon: a property not checked' => ['coupon', '{"discount": -1}', true];
+        yield 'coupon: code128' => ['coupon', '{"barcode": "A1", "barcode_format": "code128"}', true];
+        yield 'coupon: qr' => ['coupon', '{"barcode": "A1", "barcode_format": "qr"}', true];
+        yield 'coupon: a format not known' => ['coupon', '{"barcode": "A1", "barcode_format": "upc"}', false];
+        yield 'coupon: a format that is null' => ['coupon', '{"barcode": "A1", "barcode_format": null}', false];
+        yield 'coupon: a barcode without its format' => ['coupon', '{"barcode": "A1"}', false];
+        yield 'coupon: a format without a barcode' => ['coupon', '{"barcode_format": "qr"}', false];
+        yield 'coupon: an empty barcode' => ['coupon', '{"barcode": " ", "barcode_format": "qr"}', false];
+        yield 'coupon: a barcode that is a number' => ['coupon', '{"barcode": 12, "barcode_format": "qr"}', false];
+        yield 'coupon: a barcode that is null' => ['coupon', '{"barcode": null, "barcode_format": "qr"}', false];
+        yield 'coupon: no least to spend' => ['coupon', '{"minimum_spend": 0}', true];
+        yield 'coupon: a least to spend below 0' => ['coupon', '{"minimum_spend": -1}', false];
+        yield 'coupon: a least to spend with a fraction' => ['coupon', '{"minimum_spend": 99.5}', false];
+        yield 'coupon: a least to spend as text' => ['coupon', '{"minimum_spend": "5000"}', false];
+        yield 'coupon: a least to spend that is null' => ['coupon', '{"minimum_spend": null}', false];
+        yield 'coupon: the phone accepted' => ['coupon', '{"paper_only": false}', true];
+        yield 'coupon: paper only as text' => ['coupon', '{"paper_only": "true"}', false];
+        yield 'coupon: paper only that is null' => ['coupon', '{"paper_only": null}', false];
+        yield 'coupon: used on 29 February' => ['coupon', '{"used_on": "2028-02-29"}', true];
+        yield 'coupon: used on the last day of a year' => ['coupon', '{"used_on": "2026-12-31"}', true];
+        yield 'coupon: used on 29 February of a common year' => ['coupon', '{"used_on": "2026-02-29"}', false];
+        yield 'coupon: used on 31 April' => ['coupon', '{"used_on": "2026-04-31"}', false];
+        yield 'coupon: used in the year 0' => ['coupon', '{"used_on": "0000-01-01"}', false];
+        yield 'coupon: used on a day and a time' => ['coupon', '{"used_on": "2026-01-09T10:00:00Z"}', false];
+        yield 'coupon: used on a day that is null' => ['coupon', '{"used_on": null}', false];
+        yield 'coupon: used on a number' => ['coupon', '{"used_on": 20260109}', false];
     }
 
     #[DataProvider('properties')]
