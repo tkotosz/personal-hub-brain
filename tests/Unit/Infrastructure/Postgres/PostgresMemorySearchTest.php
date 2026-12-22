@@ -133,7 +133,7 @@ final class PostgresMemorySearchTest extends TestCase
     private function found(string $words): array
     {
         $hits = new PostgresMemorySearch($this->pdo)->search(
-            new SearchFilters($words, [Mind::Owner], null, null, null, false, 20),
+            new SearchFilters($words, [Mind::Owner], null, null, null, false, 20, null),
         );
 
         return array_map(static fn (SearchHit $hit): string => $hit->memory->asString(), $hits->hits);

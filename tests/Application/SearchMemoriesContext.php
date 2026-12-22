@@ -9,6 +9,7 @@ use App\Application\CreateMemory\Data\NewMemory;
 use App\Application\SearchMemories\Data\SearchCard;
 use App\Application\SearchMemories\Data\SearchQuery;
 use App\Application\SearchMemories\Data\SearchResults;
+use App\Application\SearchMemories\ReadModel\SearchBranch;
 use App\Application\SearchMemories\SearchMemories;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
@@ -110,16 +111,45 @@ final class SearchMemoriesContext implements Context
         Assert::same($this->results()->total, $total);
     }
 
-    #[Then('/^"([^"]+)" matched in (the title|a note|its evidence|the alias "[^"]+")$/')]
+    #[Then('/^"([^"]+)" matched in (the title|a note|its evidence|its meaning|the alias "[^"]+")$/')]
     public function matchedIn(string $title, string $where): void
     {
         $expected = match (true) {
             $where === 'the title' => 'title',
             $where === 'a note' => 'a note',
             $where === 'its evidence' => 'its evidence',
+            $where === 'its meaning' => 'its meaning',
             default => 'alias ' . substr($where, strlen('the alias ')),
         };
         Assert::same($this->card($title)->matchedIn, [$expected]);
+    }
+
+    #[Then('/^"([^"]+)" was found by (its meaning only|words only|words and by its meaning)$/')]
+    public function wasFoundBy(string $title, string $how): void
+    {
+        $branches = array_map(
+            static fn (SearchBranch $branch): string => $branch->value,
+            $this->card($title)->foundBy,
+        );
+        $byMeaning = in_array(SearchBranch::Meaning->value, $branches, true);
+        $byWords = array_diff($branches, [SearchBranch::Meaning->value]) !== [];
+        Assert::same([$byWords, $byMeaning], match ($how) {
+            'its meaning only' => [false, true],
+            'words only' => [true, false],
+            default => [true, true],
+        });
+    }
+
+    #[Then('the search says it skipped meaning')]
+    public function theSearchSaysItSkippedMeaning(): void
+    {
+        Assert::true($this->results()->meaningSkipped);
+    }
+
+    #[Then('the search did not skip meaning')]
+    public function theSearchDidNotSkipMeaning(): void
+    {
+        Assert::false($this->results()->meaningSkipped);
     }
 
     private function made(NewMemory $memory): void

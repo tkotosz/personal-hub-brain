@@ -49,6 +49,7 @@ final readonly class BrainSearchQuery
             $results instanceof SearchResults => [
                 'hits' => array_map(self::hit(...), $results->cards),
                 'total' => $results->total,
+                'meaningSkipped' => $results->meaningSkipped,
             ],
             $results instanceof InvalidValue => throw new UserError(UserErrors::of($results)[0]['message']),
             $results instanceof BrokenPipe => throw new RuntimeException(

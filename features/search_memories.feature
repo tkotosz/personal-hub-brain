@@ -1,11 +1,14 @@
 Feature: Search memories
   In order to find a memory without knowing where it is
   As the owner or Claude
-  I want to search by words
+  I want to search by words and by meaning
 
   Rules:
     - A memory is found by every word of the search, in its title, an alias, a note or its evidence (a mail's text): in another form of the word, without accents, and inside a longer word too.
-    - Each memory found says where the words matched (its title, which alias, a note, its evidence).
+    - A memory is found by its meaning too: a question in English finds a Hungarian memory, and the reverse, though no word is shared. An unrelated memory is not found because it is the nearest; a deleted one is found by words only.
+    - Each memory found says where the words matched (its title, which alias, a note, its evidence), and whether it was found by words, by its meaning, or both.
+    - A memory found both by words and by its meaning comes before one found by either alone.
+    - When the embedder does not answer, the search goes on by words alone and says so.
     - A match in the title comes before one in an alias, which comes before one in a note or the evidence.
     - The owner's mind is searched unless Claude's or both are asked for; deleted memories only when asked.
     - A search can be narrowed to a kind and to when the memory happened.
@@ -82,3 +85,61 @@ Feature: Search memories
     When the owner searches for "vízmérő cseréje"
     Then the search finds "Értesítés"
     And "Értesítés" matched in its evidence
+
+  Scenario: A question finds a Hungarian memory by its meaning
+    Given the owner has a note called "Esti kerékpározás"
+    And to the embedder "bike ride" means the same as "kerékpározás"
+    And the memories have their meanings
+    When the owner searches for "bike ride"
+    Then the search finds "Esti kerékpározás"
+    And "Esti kerékpározás" was found by its meaning only
+    And "Esti kerékpározás" matched in its meaning
+    And the search did not skip meaning
+
+  Scenario: A Hungarian question finds an English memory by its meaning
+    Given the owner has a note called "Water meter reading"
+    And to the embedder "vízmérő" means the same as "water meter"
+    And the memories have their meanings
+    When the owner searches for "vízmérő"
+    Then the search finds "Water meter reading"
+    And "Water meter reading" was found by its meaning only
+
+  Scenario: Found by words and by meaning comes first
+    Given the owner has a note called "Esti kerékpározás"
+    And the owner has a note called "Bike ride to the lake"
+    And to the embedder "bike ride" means the same as "kerékpározás"
+    And the memories have their meanings
+    When the owner searches for "bike ride"
+    Then the search finds "Bike ride to the lake", "Esti kerékpározás"
+    And "Bike ride to the lake" was found by words and by its meaning
+
+  Scenario: An unrelated memory is not found by meaning, nor a deleted one
+    Given the owner has a note called "Esti kerékpározás"
+    And to the embedder "bike ride" means the same as "kerékpározás"
+    And the memories have their meanings
+    And "Esti kerékpározás" has been deleted
+    When the owner searches for "bike ride", deleted ones too
+    Then the search finds nothing
+    When the owner searches for "water meter"
+    Then the search finds nothing
+
+  Scenario: A memory not embedded yet is found by words only
+    Given the owner has a note called "Esti kerékpározás"
+    And to the embedder "bike ride" means the same as "kerékpározás"
+    When the owner searches for "bike ride"
+    Then the search finds nothing
+    When the owner searches for "kerékpározás"
+    Then the search finds "Esti kerékpározás"
+    And "Esti kerékpározás" was found by words only
+
+  Scenario: Without the embedder, search goes on by words and says so
+    Given the owner has a note called "Esti kerékpározás"
+    And to the embedder "bike ride" means the same as "kerékpározás"
+    And the memories have their meanings
+    And the embedder is down
+    When the owner searches for "bike ride"
+    Then the search finds nothing
+    And the search says it skipped meaning
+    When the owner searches for "kerékpározás"
+    Then the search finds "Esti kerékpározás"
+    And "Esti kerékpározás" was found by words only

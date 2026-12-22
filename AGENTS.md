@@ -76,7 +76,8 @@ image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
 - `composer.lock` is committed. CI (`.github/workflows/ci.yml`) installs from it and audits it
   (`composer audit --locked`), daily too. Composer runs on the host (it needs git for the VCS
   repositories): `composer require … --ignore-platform-req=ext-amqp
-  --ignore-platform-req=ext-opentelemetry --ignore-platform-req=ext-pdo_pgsql`.
+  --ignore-platform-req=ext-ffi --ignore-platform-req=ext-opentelemetry
+  --ignore-platform-req=ext-pdo_pgsql`.
 - Check every change with `make test` (Behat, PHPUnit) and `make lint` (PHPStan level max,
   strict rules, the layers; PHPCS: PSR-12, and classes imported with `use`, root-namespace ones
   too: `use RuntimeException;`, never `\RuntimeException`; `vendor/bin/phpcbf` fixes what it

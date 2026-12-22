@@ -1,0 +1,21 @@
+#!/bin/sh
+# The embedder's model files (multilingual-e5-base, Xenova's quantized ONNX export) from their
+# pinned revision on Hugging Face into a folder, each checked against its SHA-256 (model.sha256,
+# beside this script). Files already there and right are kept. A new revision changes the model
+# version too (E5Model::VERSION) and means embedding every memory again (embedder:embed-all).
+# Usage: fetch-model <folder>
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+folder=$1
+base=https://huggingface.co/Xenova/multilingual-e5-base/resolve/1ec9243030a27d1a115d5c340572074c125b58b2
+mkdir -p "$folder"
+cd "$folder"
+for file in onnx/model_quantized.onnx tokenizer.json; do
+  name=${file##*/}
+  if [ -f "$name" ] && grep "  $name\$" "$here/model.sha256" | sha256sum -c - >/dev/null 2>&1; then
+    continue
+  fi
+  curl -fsSL --retry 3 -o "$name.part" "$base/$file"
+  mv "$name.part" "$name"
+done
+sha256sum -c "$here/model.sha256"

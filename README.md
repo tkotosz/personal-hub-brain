@@ -24,6 +24,26 @@ who made it and why. It meets the platform's service contract (personal-hub
 - **Failed runs** kept to replay: see below.
 - **Migrations** (`migrations/*.sql`, `Turnout\Database\Migrations`) in the `-migrate`
   container, which also declares the service's queue.
+- **The embedder** (`embedder:serve`, the `embedder` container of the same image): the model
+  multilingual-e5-base loaded once (its files are in the image, `var/model`, pinned and checked
+  by `docker/embedder/`), run by ONNX Runtime and Hugging Face's tokenizers library through PHP's
+  FFI. `POST /embed` with `{"role": "question"|"passage", "texts": [...]}` gives
+  `{"model": "<version>", "vectors": [[...]]}` (768 numbers each, unit length); `GET /health`.
+  It listens on the brain's network only (`EMBEDDER_URL=http://embedder:8090` for the app and the
+  worker, `HttpEmbedder`): nothing public, nothing published. It embeds one text at a time, a
+  question before the waiting passages, and stops between two texts on SIGTERM. The tests that
+  need the real model are skipped without `var/model`
+  (`docker/embedder/fetch-model var/model`, with the libraries of the image); `make test`
+  downloads nothing.
+- **Search by meaning**: every memory has a vector of its text (title, aliases, notes, evidence, a
+  few words of its properties: an activity's sport) in `memory_vectors`
+  (`migrations/008-search-by-meaning.sql`, derived data like the search row: a trigger on
+  `memory_search` marks a vector stale, with the model version and the hash of its text beside it).
+  The worker embeds the stale ones after each round, 20 at a time, the latest changed first (small,
+  so events and a stop never wait long); a memory whose text did not change is not embedded again,
+  a deleted one loses its vector. When the embedder does not answer, the worker skips the embedding
+  quietly for a minute (one `notice` line), and word search goes on. After a change of the model
+  (its version), `brain:embed-all` marks every vector stale.
 
 The brain reads and searches memories, creates, changes, deletes and restores them, keeps their
 notes, aliases, references and links, attaches files of the hub's files service, merges memories
@@ -41,9 +61,14 @@ about working with the owner.
 Reading:
 
 - `brainMemory(id)`: one memory with everything it has, deleted or not; null when there is none.
-- `brainSearch(words, …)`: memories found by words, in any language, accents optional. The owner's
-  mind unless `mind` says otherwise; deleted ones only when asked; narrowed to a kind and to a
-  time. Best first, 1 to 50 at a time.
+- `brainSearch(words, …)`: memories found by words, in any language, accents optional, and by
+  meaning (an English question finds a Hungarian memory, though no word is shared); the two lists
+  are fused by reciprocal rank, so a memory found both ways comes first. A memory found by meaning
+  is within a cosine distance of 0.22 of the question (the model's distances are crowded: measured
+  for the standalone brain), never a deleted one. When the embedder does not answer in 2 seconds,
+  the result says `meaningSkipped` and holds what words found. The owner's mind unless `mind` says
+  otherwise; deleted ones only when asked; narrowed to a kind and to a time. Best first, 1 to 50 at
+  a time.
 - `brainActions(first, after)`: the change log, newest first, a page at a time.
 
 Memories:
@@ -227,7 +252,7 @@ admin operation, named `brain_…`:
 
 - `brain_get_memory`: reads one memory with its notes, references, aliases and links.
 - `brain_create_memory`: makes a memory of something deliberately.
-- `brain_search`: finds memories by words, best first.
+- `brain_search`: finds memories by words and by meaning, best first.
 - `brain_recent_actions`: lists the latest actions, to undo one by its id.
 - `brain_change_memory`: changes fields of a memory.
 - `brain_delete_memory`: deletes a memory; it is kept and can be restored.
@@ -314,6 +339,13 @@ log's shape (`{"memories": [...], "notes": [...], "aliases": [...], "references"
 take the whole import back). It refuses anything already there and any memory pointed at that is
 neither in the file nor in the brain; `--dry-run` checks only; `--context` and `--reason` are kept
 with the action.
+
+## Embedding commands
+
+- `brain:embed-all`: marks every memory's vector stale, so the worker makes them all again (after a
+  change of the embedder's model version; until it is done, search by meaning finds only the
+  memories already made again, vectors of another version are never compared). The memories kept
+  before search by meaning existed are marked by the migration itself.
 
 ## Intake commands
 
