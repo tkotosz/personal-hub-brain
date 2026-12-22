@@ -21,6 +21,7 @@ use App\Tests\Support\TestDatabase;
 use Closure;
 use LogicException;
 use PDO;
+use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Safe\DateTimeImmutable;
@@ -210,6 +211,88 @@ final class CandidatesTest extends TestCase
             $candidates->heldOf('mail', 'm-1'),
         ));
         self::assertSame([], $candidates->heldOf('mail', 'm-9'));
+    }
+
+    /** @param Closure(): Made $make */
+    #[DataProvider('stores')]
+    public function testACandidateIsClaimedOnlyWhileItIsInTheStateItWasReadIn(Closure $make): void
+    {
+        [$candidates] = $make();
+        $waiting = self::candidate($candidates, 'p-1', 'notes', 'n-1', '2026-12-20T08:00:00+00:00');
+        $candidates->add($waiting);
+        $held = $waiting->held(Decision::hold('no rule', [Decision::keep(['k'])]), new DateTimeImmutable('2026-12-21'));
+
+        self::assertTrue($candidates->claim($waiting));
+
+        $candidates->save($held);
+
+        self::assertFalse($candidates->claim($waiting), 'it is held now, not waiting');
+        self::assertTrue($candidates->claim($held));
+
+        $candidates->save($held->decided(Decision::forget(['no']), new DateTimeImmutable('2026-12-22'), null, null));
+
+        self::assertFalse($candidates->claim($held), 'it was decided meanwhile');
+    }
+
+    /** @param Closure(): Made $make */
+    #[DataProvider('stores')]
+    public function testAClaimedCandidateIsLockedForOtherTransactionsUntilTheEnd(Closure $make): void
+    {
+        [$candidates] = $make();
+        if (self::$pdo === null) {
+            self::markTestSkipped('Only a database locks');
+        }
+        $candidate = self::candidate($candidates, 'p-1', 'notes', 'n-1', '2026-12-20T08:00:00+00:00');
+        $candidates->add($candidate);
+        $other = TestDatabase::connection();
+        self::$pdo->beginTransaction();
+
+        self::assertTrue($candidates->claim($candidate));
+
+        $other->exec("SET lock_timeout = '200ms'");
+        try {
+            $other->exec("SELECT id FROM candidates WHERE state = 'waiting' FOR UPDATE");
+            self::fail('The claimed candidate should be locked');
+        } catch (PDOException $e) {
+            self::assertStringContainsString('lock', $e->getMessage());
+        } finally {
+            self::$pdo->rollBack();
+        }
+    }
+
+    /** @param Closure(): Made $make */
+    #[DataProvider('stores')]
+    public function testTheNewestLaterCandidateOfARecordThatIsHeldOrDecidedIsGiven(Closure $make): void
+    {
+        [$candidates] = $make();
+        $now = new DateTimeImmutable('2026-12-21');
+        $hold = Decision::hold('no rule', [Decision::keep(['k'])]);
+        $arrivals = [
+            ['p-1', 'mail', 'm-1', '2026-12-20T08:00:00+00:00', 'waiting'],
+            ['p-2', 'mail', 'm-1', '2026-12-20T09:00:00+00:00', 'held'],
+            ['p-3', 'mail', 'm-1', '2026-12-20T10:00:00+00:00', 'decided'],
+            ['p-4', 'mail', 'm-1', '2026-12-20T11:00:00+00:00', 'waiting'],
+            ['p-5', 'mail', 'm-2', '2026-12-20T12:00:00+00:00', 'held'],
+            ['p-6', 'notes', 'm-1', '2026-12-20T13:00:00+00:00', 'held'],
+        ];
+        foreach ($arrivals as [$proposal, $service, $record, $arrived, $state]) {
+            $candidate = self::candidate($candidates, $proposal, $service, $record, $arrived);
+            $candidates->add($candidate);
+            if ($state === 'held') {
+                $candidates->save($candidate->held($hold, $now));
+            } elseif ($state === 'decided') {
+                $candidates->save($candidate->decided(Decision::forget(['no']), $now, null, null));
+            }
+        }
+        $newerOf = static fn (string $proposal): ?string => ($found = $candidates->newerOf(
+            $candidates->byProposalId($proposal) ?? throw new LogicException($proposal),
+        )) === null ? null : $found->proposalId;
+
+        self::assertSame('p-3', $newerOf('p-1'), 'the newest settled one, not the waiting p-4');
+        self::assertSame('p-3', $newerOf('p-2'));
+        self::assertNull($newerOf('p-3'), 'only p-4 is newer, and it is waiting');
+        self::assertNull($newerOf('p-5'), 'another record');
+        self::assertNull($newerOf('p-6'), 'another service');
     }
 
     /** @param Closure(): Made $make */

@@ -61,6 +61,14 @@ interface MemoryStore
     public function referenceAt(string $address): ?Reference;
 
     /**
+     * The reference with this address in that mind only.
+     *
+     * @phpstan-impure
+     * @throws RuntimeException
+     */
+    public function referenceIn(Mind $mind, string $address): ?Reference;
+
+    /**
      * The references a memory holds, oldest first.
      *
      * @return list<Reference>

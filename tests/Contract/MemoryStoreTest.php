@@ -99,6 +99,31 @@ final class MemoryStoreTest extends TestCase
 
     /** @param Closure(): MemoryStore $make */
     #[DataProvider('stores')]
+    public function testAReferenceIsFoundInTheMindThatHoldsItAlone(Closure $make): void
+    {
+        $store = $make();
+        $address = 'hub://activities/' . uniqid();
+        $claudes = self::ref($store, Mind::Claude);
+        $owners = self::ref($store);
+        $claudesReference = TestRows::reference($store->nextId(), $claudes, ['address' => $address]);
+        $ownersReference = TestRows::reference($store->nextId(), $owners, ['address' => $address]);
+        $store->record(self::action($store), [
+            RowChange::add(Table::Memories, TestRows::memory($claudes->id, Mind::Claude)),
+            RowChange::add(Table::Memories, TestRows::memory($owners->id)),
+            RowChange::add(Table::References, $claudesReference),
+        ]);
+
+        self::assertNull($store->referenceIn(Mind::Owner, $address), 'only Claude\'s mind holds it');
+        self::assertSame($claudesReference, $store->referenceIn(Mind::Claude, $address)?->toRow());
+
+        $store->record(self::action($store), [RowChange::add(Table::References, $ownersReference)]);
+
+        self::assertSame($ownersReference, $store->referenceIn(Mind::Owner, $address)?->toRow());
+        self::assertSame($claudesReference, $store->referenceIn(Mind::Claude, $address)?->toRow());
+    }
+
+    /** @param Closure(): MemoryStore $make */
+    #[DataProvider('stores')]
     public function testMemoriesStartingWithinASpanComeEarliestFirst(Closure $make): void
     {
         $store = $make();

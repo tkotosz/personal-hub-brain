@@ -40,7 +40,7 @@ final readonly class KeepHandler implements Handler
     public function act(Candidate $candidate, Decision $decision, By $by): Handled
     {
         $message = $candidate->message;
-        if ($this->store->referenceAt($message->address) !== null) {
+        if ($this->store->referenceIn($candidate->mind, $message->address) !== null) {
             throw new RuntimeException("A memory holds {$message->address} already");
         }
         $now = Moment::write($this->clock->now());
@@ -89,7 +89,12 @@ final readonly class KeepHandler implements Handler
             RowChange::add(Table::Memories, $memory->toRow()),
             RowChange::add(Table::References, $reference->toRow()),
         ];
+        $named = [];
         foreach ($message->aliases as $name) {
+            if (in_array(mb_strtolower(trim($name)), $named, true)) {
+                continue; // a name is held once in any case
+            }
+            $named[] = mb_strtolower(trim($name));
             $alias = Alias::fromRow([
                 'mind' => $candidate->mind->value,
                 'id' => $this->store->nextId()->asString(),

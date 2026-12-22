@@ -29,7 +29,7 @@ final readonly class MarkGoneHandler implements Handler
     public function act(Candidate $candidate, Decision $decision, By $by): Handled
     {
         $address = $candidate->message->address;
-        $reference = $this->store->referenceAt($address);
+        $reference = $this->store->referenceIn($candidate->mind, $address);
         if ($reference === null) {
             throw new RuntimeException("No memory holds {$address} any more");
         }

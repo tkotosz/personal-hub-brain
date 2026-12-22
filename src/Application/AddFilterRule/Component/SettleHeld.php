@@ -22,7 +22,7 @@ final readonly class SettleHeld
     /** @throws RuntimeException a store is down */
     public function __invoke(RuleRecorded $recorded): FilterRuleChanged
     {
-        $run = $this->intake->settleHeld($recorded->rule->service, Intake::MOST_HELD);
+        $run = $this->intake->settleHeld($recorded->rule->service, Intake::SETTLE_PAGE);
 
         return new FilterRuleChanged($recorded->rule, $recorded->action, $run->in - $run->failed());
     }

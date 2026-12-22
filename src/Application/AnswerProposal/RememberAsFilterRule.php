@@ -12,6 +12,7 @@ use App\Application\AddFilterRule\Data\RuleRecorded;
 use App\Application\AddFilterRule\Data\RuleToRecord;
 use App\Application\Shared\Data\By;
 use App\Domain\Intake\Candidate;
+use App\Domain\Intake\FilterRule;
 use App\Domain\Intake\RememberBy;
 
 /**
@@ -38,6 +39,9 @@ final readonly class RememberAsFilterRule implements RememberAnswer
         $pattern = $by === RememberBy::Domain && $at !== false ? substr($sender, $at) : $sender;
         $reason = 'remembered from an answer: ' . ($keep ? 'keep' : 'forget') . " mail from {$pattern}"
             . ($subject === null ? '' : " with \"{$subject}\" in the subject");
+        if (mb_strlen($reason) > FilterRule::LONGEST) {
+            $reason = rtrim(mb_substr($reason, 0, FilterRule::LONGEST - 1)) . '…';
+        }
         $made = ($this->make)(new FilterRuleToAdd(
             $caller,
             $candidate->service,

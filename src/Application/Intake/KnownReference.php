@@ -14,7 +14,9 @@ use RuntimeException;
  * A memory already holds the record's reference: it is updated, or its reference marked gone when
  * the service deleted the record. A deletion of a record no memory holds is forgotten: nothing to
  * keep. A reference held by a memory that was deleted is neither updated nor marked: an observed
- * record waits for an answer, a deleted one is forgotten.
+ * record waits for an answer (forget is the only choice: the deleted memory still holds the
+ * reference, so no new memory can keep it until that one is restored), a deleted one is forgotten.
+ * Only the owner's mind is followed: proposals are the owner's.
  */
 final readonly class KnownReference implements Classifier
 {
@@ -27,7 +29,7 @@ final readonly class KnownReference implements Classifier
     {
         $message = $candidate->message;
         $deleted = $message->change === Change::Deleted;
-        $reference = $this->store->referenceAt($message->address);
+        $reference = $this->store->referenceIn($candidate->mind, $message->address);
         if ($reference === null) {
             return $deleted ? Decision::forget(["deleted at {$candidate->service} before the brain kept it"]) : null;
         }
@@ -35,7 +37,10 @@ final readonly class KnownReference implements Classifier
         if ($holder === null || $holder->isDeleted()) {
             return $deleted
                 ? Decision::forget(["deleted at {$candidate->service}; the memory holding it was deleted"])
-                : Classifiers::choose("the memory holding {$message->address} was deleted");
+                : Decision::hold(
+                    "the memory holding {$message->address} was deleted: restore it to follow the record again",
+                    [Decision::forget(['forgotten by choice'])],
+                );
         }
 
         return $deleted

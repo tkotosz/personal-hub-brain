@@ -89,6 +89,30 @@ final readonly class PostgresCandidates implements Candidates
         ]);
     }
 
+    public function claim(Candidate $candidate): bool
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT id::text AS found FROM candidates WHERE id = ?::uuid AND state = ? FOR UPDATE',
+        );
+        $statement->execute([$candidate->id->asString(), $candidate->state->value]);
+
+        return PostgresRows::fetched($statement) !== [];
+    }
+
+    public function newerOf(Candidate $candidate): ?Candidate
+    {
+        return $this->found(
+            "state IN ('held', 'decided') AND service = ? AND record_id = ?"
+            . ' AND (arrived_at, id) > (?::timestamptz, ?::uuid) ORDER BY arrived_at DESC, id DESC LIMIT 1',
+            [
+                $candidate->service,
+                $candidate->recordId,
+                Moment::write($candidate->arrivedAt),
+                $candidate->id->asString(),
+            ],
+        )[0] ?? null;
+    }
+
     public function byProposalId(string $proposalId): ?Candidate
     {
         return $this->found('proposal_id = ?', [$proposalId])[0] ?? null;

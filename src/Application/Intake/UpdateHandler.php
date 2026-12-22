@@ -39,7 +39,7 @@ final readonly class UpdateHandler implements Handler
     {
         $message = $candidate->message;
         $memory = $decision->target === null ? null : $this->store->memory($decision->target);
-        $reference = $this->store->referenceAt($message->address);
+        $reference = $this->store->referenceIn($candidate->mind, $message->address);
         if ($memory === null || $reference === null || !$reference->memory()->equals($memory->ref)) {
             throw new RuntimeException("No memory holds {$message->address} any more");
         }
@@ -102,9 +102,23 @@ final readonly class UpdateHandler implements Handler
 
         return self::changed(Table::References, $before, [
             ...$before,
-            'small_copy' => KeepHandler::smallCopy($message),
+            'small_copy' => self::smallCopyAfter($reference, $message),
             'gone_at' => null,
         ]);
+    }
+
+    /**
+     * The small copy the record gives now; one without a title keeps the title the reference had,
+     * so the service's earlier title is still known when it comes back (and the owner's rename stays).
+     *
+     * @return array<string, mixed>
+     */
+    private static function smallCopyAfter(Reference $reference, CandidateMessage $message): array
+    {
+        $copy = KeepHandler::smallCopy($message);
+        $before = $reference->smallCopy['title'] ?? null;
+
+        return array_key_exists('title', $copy) || !is_string($before) ? $copy : [...$copy, 'title' => $before];
     }
 
     /**
@@ -115,12 +129,17 @@ final readonly class UpdateHandler implements Handler
     {
         $existing = $this->store->aliasesOf($memory->ref);
         $changes = [];
+        $added = [];
         foreach ($message->aliases as $name) {
             foreach ($existing as $alias) {
                 if ($alias->isNamed($name)) {
                     continue 2;
                 }
             }
+            if (in_array(mb_strtolower(trim($name)), $added, true)) {
+                continue;
+            }
+            $added[] = mb_strtolower(trim($name));
             $alias = Alias::fromRow([
                 'mind' => $memory->ref->mind->value,
                 'id' => $this->store->nextId()->asString(),

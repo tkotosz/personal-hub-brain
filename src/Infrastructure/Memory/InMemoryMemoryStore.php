@@ -133,6 +133,17 @@ final class InMemoryMemoryStore implements MemoryStore
         return null;
     }
 
+    public function referenceIn(Mind $mind, string $address): ?Reference
+    {
+        foreach ($this->table(Table::References) as $row) {
+            if ($row['address'] === $address && $row['mind'] === $mind->value) {
+                return self::made(Reference::fromRow($row));
+            }
+        }
+
+        return null;
+    }
+
     public function referencesOf(MemoryRef $memory): array
     {
         $references = [];

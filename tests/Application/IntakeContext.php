@@ -102,6 +102,77 @@ final class IntakeContext implements Context
         ));
     }
 
+    #[Given(
+        ':service has proposed the activity :record as :proposalId titled :title with the aliases :first and :second',
+    )]
+    public function hasProposedWithTwoAliases(
+        string $service,
+        string $record,
+        string $proposalId,
+        string $title,
+        string $first,
+        string $second,
+    ): void {
+        $this->propose(new MemoryProposal(
+            $proposalId,
+            $service,
+            $record,
+            'observed',
+            'activity',
+            $title,
+            properties: ['sport' => 'cycling'],
+            aliases: [$first, $second],
+        ));
+    }
+
+    #[Given(':service has proposed the activity :record as :proposalId without a title')]
+    public function hasProposedWithoutATitle(string $service, string $record, string $proposalId): void
+    {
+        $this->propose(new MemoryProposal(
+            $proposalId,
+            $service,
+            $record,
+            'observed',
+            'activity',
+            null,
+            properties: ['sport' => 'cycling'],
+            smallCopy: ['sport' => 'cycling'],
+        ));
+    }
+
+    /** A candidate as an older version of the service may have stored it: aliases not checked for case. */
+    #[Given(':service has the proposal :proposalId of the activity :record stored with the aliases :first and :second')]
+    public function hasAStoredProposalWithAliases(
+        string $service,
+        string $proposalId,
+        string $record,
+        string $first,
+        string $second,
+    ): void {
+        $this->candidates->add(Candidate::arrived(
+            $this->candidates->nextId(),
+            Mind::Owner,
+            $proposalId,
+            $service,
+            $record,
+            new CandidateMessage(
+                Change::Observed,
+                Kind::Activity,
+                'Morning ride',
+                null,
+                null,
+                null,
+                ['sport' => 'cycling'],
+                CandidateMessage::addressOf($service, $record),
+                [],
+                [$first, $second],
+                null,
+            ),
+            'a-hash',
+            $this->clock->now(),
+        ));
+    }
+
     #[Given(':service has proposed the activity :record as :proposalId titled :title, :meters meters long')]
     public function hasProposedWithADistance(
         string $service,
@@ -346,6 +417,20 @@ final class IntakeContext implements Context
     public function theMemoryIsMetersLong(string $address, int $distance): void
     {
         Assert::same($this->holding($address)->properties['distance_m'] ?? null, $distance);
+    }
+
+    #[Then('the memory holding :address has :count alias')]
+    public function theMemoryHasAliases(string $address, int $count): void
+    {
+        Assert::count($this->store->aliasesOf($this->holding($address)->ref), $count);
+    }
+
+    #[Then('the owner\'s mind has a memory called :title holding :address')]
+    public function theOwnersMindHasAMemoryHolding(string $title, string $address): void
+    {
+        $reference = $this->store->referenceIn(Mind::Owner, $address);
+        Assert::notNull($reference, "No memory of the owner holds {$address}");
+        Assert::same($this->store->memory($reference->memory())?->title, $title);
     }
 
     #[Then('no memory holds :address')]

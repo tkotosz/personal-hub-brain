@@ -35,6 +35,23 @@ interface Candidates
      */
     public function save(Candidate $candidate): void;
 
+    /**
+     * Whether the stored candidate is still in the state this one was read in. In a transaction the
+     * stored candidate is locked until it ends, so what is decided next is decided once: another
+     * decision of it waits, then finds it changed. Outside a transaction it is only the check.
+     *
+     * @throws RuntimeException
+     */
+    public function claim(Candidate $candidate): bool;
+
+    /**
+     * The newest candidate of the same record at the same service that arrived after this one and is
+     * held or decided (a newer proposal that was settled already), if any.
+     *
+     * @throws RuntimeException
+     */
+    public function newerOf(Candidate $candidate): ?Candidate;
+
     /** @throws RuntimeException */
     public function byProposalId(string $proposalId): ?Candidate;
 
