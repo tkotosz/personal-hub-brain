@@ -25,13 +25,13 @@ who made it and why. It meets the platform's service contract (personal-hub
 - **Failed runs** kept to replay: see below.
 - **Migrations** (`migrations/*.sql`, `Turnout\Database\Migrations`) in the `-migrate`
   container, which also declares the service's queue.
-- **The embedder** (`embedder:serve`, the `embedder` container of the same image): the model
+- **The embedder** (`embedder:serve`, a container of its own from the same image): the model
   multilingual-e5-base loaded once (its files are in the image, `var/model`, pinned and checked
   by `docker/embedder/`), run by ONNX Runtime and Hugging Face's tokenizers library through PHP's
   FFI. `POST /embed` with `{"role": "question"|"passage", "texts": [...]}` gives
   `{"model": "<version>", "vectors": [[...]]}` (768 numbers each, unit length); `GET /health`.
-  It listens on the brain's network only (`EMBEDDER_URL=http://embedder:8090` for the app and the
-  worker, `HttpEmbedder`): nothing public, nothing published. It embeds one text at a time, a
+  It listens on port 8090 (`EMBEDDER_URL` tells the app and the
+  worker where, `HttpEmbedder`): nothing public, nothing published. It embeds one text at a time, a
   question before the waiting passages, and stops between two texts on SIGTERM. The tests that
   need the real model are skipped without `var/model`
   (`docker/embedder/fetch-model var/model`, with the libraries of the image); `make test`
@@ -357,7 +357,7 @@ purpose, checked too: `approveBrainGuidance` and `removeBrainGuidance` are the o
 ## Events
 
 The brain announces its events as personal-hub's `contract/events.md` describes, and sends search
-documents as `contract/search.md` describes. The labels in `compose.yaml` list the events it
+documents as `contract/search.md` describes. The labels in personal-hub's `services/brain.yaml` list the events it
 publishes and consumes.
 
 Memory events: for each memory an action touched, in every mind, one event. The subject is the
@@ -395,18 +395,36 @@ it first) is left as it is.
 
 The worker sends its events at most 200 a second, reindex pages included.
 
-## Running it
-
-personal-hub runs beside it (`../personal-hub`, `make up` there):
+## Working on it
 
 ```sh
-make up        # .env.docker with its database and broker user (bin/add-service), build, start, compose the schemas
-make test      # Behat and PHPUnit in a container, on a throwaway PostgreSQL of their own
+make test      # Behat and PHPUnit, with a PostgreSQL of their own
 make lint      # PHPStan (level max, the layers) and PHPCS
-make down
 ```
 
-In personal-hub, `make contract-verify` checks it with the other services.
+They need only Docker. To run a checkout on a local personal-hub: `make dev service=brain` there; its
+`make contract-verify` checks the service with the others.
+
+## The image
+
+`tkotosz/personal-hub-brain:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: `/graphql/admin`, `/mcp-tools/admin.graphql`, `/health`, `/metrics`.
+
+| Setting | What it is |
+|---|---|
+| `DATABASE_URL` | PostgreSQL, `postgresql://user:password@host:5432/database`; with the extensions unaccent, pg_trgm, postgis and vector |
+| `MESSAGE_BROKER_URL` | RabbitMQ with the events exchange, `amqp://user:password@host:5672/%2f` |
+| `EMBEDDER_URL` | Where the embedder answers |
+| `EMBEDDER_THREADS` | The embedder's own: how many threads it computes with |
+| `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
+
+| Command | When |
+|---|---|
+| (the image's own) | The HTTP server |
+| `vendor/bin/turnout db:migrate` | Once before each new version starts |
+| `vendor/bin/turnout worker:run` | Always running: sends the events, takes the ones it listens to, runs the scheduled jobs |
+| `vendor/bin/turnout embedder:serve` | Always running: the embedder, on port 8090 (`/health`); give it 1.5 GB of memory |
+
+It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `brain-traces` on the hub.
 
 ## Importing memories
 
@@ -447,8 +465,7 @@ with the action.
 ## Failed runs
 
 A run where a step threw (a request, a command, a use case run from a resolver or the event
-handler) is kept as a file in `var/traces/`, on the volume `brain-traces` (`compose.yaml`;
-it lasts across deploys, in `/opt/services/<service>` on the server too). Only the failed runs,
+handler) is kept as a file in `var/traces/`, on the volume `brain-traces` (it lasts across versions). Only the failed runs,
 without values (requests and data may be personal): what ran, on which rail, how long, and what
 threw where. At most 200 a pipeline, the oldest removed first. The tests keep none.
 
@@ -456,17 +473,15 @@ The log line of a step that threw names its run (`runId` beside `traceId`);
 so does its span in the monitoring (`turnout.run_id`). The run's file is
 `var/traces/<pipeline>/<runId>.json`, its pipeline's document in `var/traces/_pipelines/`.
 
-To replay one, copy the pipeline's folder and `_pipelines/` from the server (personal-hub's
-`bin/run-fetch <service> <run id>` copies them into its `var/runs/<service>/`), then, here, on
-the host:
+To replay one, copy the pipeline's folder and `_pipelines/` from where it runs (personal-hub's
+`bin/run-fetch brain <run id>` does, and prints the folder), then, here, on the host:
 
 ```sh
-vendor/bin/turnout view --traces ../personal-hub/var/runs/<service>   # on boards, in the browser
-vendor/bin/turnout run <run id> --traces ../personal-hub/var/runs/<service>   # as text
+vendor/bin/turnout view --traces <that folder>   # on boards, in the browser
+vendor/bin/turnout run <run id> --traces <that folder>   # as text
 ```
 
-Locally (`make up`) the runs stay in the local volume: `docker compose --env-file .env.docker exec
-brain vendor/bin/turnout runs --failed`.
+In a running container: `vendor/bin/turnout runs --failed`.
 
 ## Layout and tests
 
