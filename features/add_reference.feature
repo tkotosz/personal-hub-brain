@@ -5,7 +5,7 @@ Feature: Add a reference
 
   Rules:
     - A reference is an address that says where the data lives (hub://activities/123, hub://files/<id>, or a web address), with a small copy of what recall needs.
-    - An address belongs to one memory at most, in either mind.
+    - An address belongs to one memory at most, of those the caller reaches.
     - A deleted memory gets no references.
 
   Background:

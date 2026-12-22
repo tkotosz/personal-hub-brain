@@ -45,6 +45,8 @@ final class VotesContext implements Context
         return match ($who) {
             'the owner' => Maker::Owner,
             'Claude' => Maker::Claude,
+            'ChatGPT' => Maker::ChatGpt,
+            'Gemini' => Maker::Gemini,
             'an automation' => Maker::Automations,
             default => Maker::System,
         };

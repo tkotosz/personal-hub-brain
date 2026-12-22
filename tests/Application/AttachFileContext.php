@@ -9,6 +9,7 @@ use App\Application\AttachFile\Data\FileToAttach;
 use App\Application\Shared\Data\By;
 use App\Domain\Memory\Maker;
 use App\Domain\Memory\MemoryStore;
+use App\Domain\Memory\Mind;
 use Behat\Behat\Context\Context;
 use Behat\Step\Then;
 use Behat\Step\When;
@@ -51,7 +52,7 @@ final class AttachFileContext implements Context
     #[Then('the reference :address has the small copy :json')]
     public function theReferenceHasTheSmallCopy(string $address, string $json): void
     {
-        $reference = $this->store->referenceAt($address);
+        $reference = $this->store->referenceAt($address, Mind::cases());
         Assert::notNull($reference);
         Assert::eq($reference->smallCopy, json_decode($json, true));
     }

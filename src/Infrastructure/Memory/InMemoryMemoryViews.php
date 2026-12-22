@@ -12,6 +12,7 @@ use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\Link;
 use App\Domain\Memory\Memory;
 use App\Domain\Memory\MemoryRef;
+use App\Domain\Memory\Mind;
 use App\Domain\Memory\Note;
 use App\Domain\Memory\Reference;
 use RuntimeException;
@@ -23,12 +24,13 @@ final readonly class InMemoryMemoryViews implements MemoryViews
     {
     }
 
-    public function view(MemoryRef $memory): ?MemoryView
+    public function view(MemoryRef $memory, array $minds): ?MemoryView
     {
         $found = $this->store->memory($memory);
         if ($found === null) {
             return null;
         }
+        $found = $found->pointingInto($minds);
         $notes = array_map(
             static fn (array $row): Note => self::made(Note::fromRow($row)),
             $this->rowsOf(Table::Notes, $memory),
@@ -45,14 +47,17 @@ final readonly class InMemoryMemoryViews implements MemoryViews
             $notes,
             $references,
             $this->store->aliasesOf($memory),
-            $this->links($memory),
+            $this->links($memory, $minds),
             $found->happenedIn === null ? null : $this->store->memory($found->happenedIn),
-            ...$this->happenedIn($memory),
+            ...$this->happenedIn($memory, $minds),
         );
     }
 
-    /** @return list<LinkedMemory> the links from it and to it, oldest first, each with its other end */
-    private function links(MemoryRef $memory): array
+    /**
+     * @param non-empty-list<Mind> $minds
+     * @return list<LinkedMemory> the links from it and to it, oldest first, each with its other end
+     */
+    private function links(MemoryRef $memory, array $minds): array
     {
         $links = [];
         foreach ($this->store->table(Table::Links) as $row) {
@@ -61,7 +66,8 @@ final readonly class InMemoryMemoryViews implements MemoryViews
             if (!$outgoing && !$link->to->equals($memory)) {
                 continue;
             }
-            $other = $this->store->memory($outgoing ? $link->to : $link->from);
+            $end = $outgoing ? $link->to : $link->from;
+            $other = in_array($end->mind, $minds, true) ? $this->store->memory($end) : null;
             if ($other !== null) {
                 $links[] = new LinkedMemory(
                     $link,
@@ -78,8 +84,11 @@ final readonly class InMemoryMemoryViews implements MemoryViews
         return $links;
     }
 
-    /** @return array{list<Memory>, int} the latest that happened in it, not deleted, newest first; how many */
-    private function happenedIn(MemoryRef $memory): array
+    /**
+     * @param non-empty-list<Mind> $minds
+     * @return array{list<Memory>, int} the latest that happened in it, not deleted, newest first; how many
+     */
+    private function happenedIn(MemoryRef $memory, array $minds): array
     {
         $here = array_values(array_filter(
             array_map(
@@ -87,6 +96,7 @@ final readonly class InMemoryMemoryViews implements MemoryViews
                 $this->store->table(Table::Memories),
             ),
             static fn (Memory $other): bool => !$other->isDeleted()
+                && in_array($other->ref->mind, $minds, true)
                 && $other->happenedIn !== null && $other->happenedIn->equals($memory),
         ));
         // newest first; without a time last (null sorts lowest), as PostgreSQL's DESC NULLS LAST

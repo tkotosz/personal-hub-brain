@@ -6,10 +6,16 @@ scalar DateTime
 "Any JSON value: a memory's properties, a shape as GeoJSON geometry, a reference's small copy."
 scalar JSON
 
-"One memory space: the owner's life, or Claude's know-how about working with the owner."
+"""
+One memory space: the owner's life, or what an agent knows from working with the owner. An agent
+reads and changes its own mind and the owner's; another agent's is to it as if it did not exist.
+The owner and the hub's own services reach every mind.
+"""
 enum BrainMind {
   OWNER
   CLAUDE
+  CHATGPT
+  GEMINI
 }
 
 "What a memory is."
@@ -48,6 +54,8 @@ enum BrainKind {
 enum BrainMaker {
   OWNER
   CLAUDE
+  CHATGPT
+  GEMINI
   AUTOMATIONS
   SYSTEM
 }
@@ -86,7 +94,7 @@ enum BrainReferenceMark {
 
 """
 One memory with everything it has. Its id is its mind and its UUID, `owner/<uuid>` or
-`claude/<uuid>`. A deleted memory is still read, with `deletedAt`.
+an agent's (`claude/<uuid>`). A deleted memory is still read, with `deletedAt`.
 """
 type BrainMemory {
   id: ID!
@@ -260,10 +268,16 @@ type BrainUndoPayload {
 enum BrainSearchMind {
   "The owner's mind."
   OWNER
-  "Claude's mind."
+  "Claude's mind; to another agent refused, as each of these."
   CLAUDE
-  "Both."
-  BOTH
+  "ChatGPT's mind."
+  CHATGPT
+  "Gemini's mind."
+  GEMINI
+  "Every mind the caller reaches: an agent its own and the owner's, the owner all."
+  ALL
+  "The name of ALL while there were two minds."
+  BOTH @deprecated(reason: "Use ALL.")
 }
 
 "What a search found."
@@ -291,7 +305,7 @@ type BrainSearchHit {
 }
 
 input CreateBrainMemoryInput {
-  "The owner's (default), or Claude's own for its know-how."
+  "The owner's (default), or an agent's own for its know-how; another agent's is refused."
   mind: BrainMind = OWNER
   kind: BrainKind!
   "Not empty, at most 500 characters."
@@ -424,7 +438,7 @@ input RemoveBrainAliasInput {
 input LinkBrainMemoriesInput {
   "The memory the link goes from: `owner/<uuid>` or `claude/<uuid>`, not deleted. The link is kept in its mind."
   fromId: ID!
-  "The memory it goes to, in either mind, not deleted, not the same memory."
+  "The memory it goes to, in any mind the caller reaches, not deleted, not the same memory."
   toId: ID!
   "A link of one type is made once each way round; related says the same both ways, so it is made once."
   type: BrainLinkType!
@@ -449,7 +463,7 @@ input AddBrainReferenceInput {
   memoryId: ID!
   """
   Where the data lives: `hub://<service>/<id>` (`hub://activities/123`), `hub://files/<id>`, or a
-  web address. An address belongs to one memory at most, in either mind.
+  web address. An address belongs to one memory at most, of those the caller reaches.
   """
   address: String!
   "What recall needs of the record, a JSON object; `{}` when left out."
@@ -585,7 +599,7 @@ enum BrainProposalOutcome {
   KEEP
   "Not stored: the record still lives at its service."
   FORGET
-  "Waiting for the owner or Claude to pick one of its choices."
+  "Waiting for the owner or an agent to pick one of its choices."
   HOLD
 }
 
@@ -749,7 +763,8 @@ type Query {
   brainMemory(id: ID!): BrainMemory
   """
   The memory whose reference has exactly this address (a web page, `hub://files/<id>`), deleted or
-  not, in either mind; null when none has it. An address belongs to one memory at most.
+  not, in the minds the caller reaches; null when none has it. An address belongs to one memory at
+  most of those a caller reaches.
   """
   brainMemoryAt(address: String!): BrainMemory
   """
@@ -779,16 +794,17 @@ type Query {
   "What the intake would decide for this proposal now; nothing is written."
   brainDryRunProposal(input: ProposeBrainMemoryInput!): BrainDryRunPayload!
   """
-  What guides Claude, and what waits for the owner's approval, the first asked for first: rules
+  What guides the agents, and what waits for the owner's approval, the first asked for first: rules
   and skills, of one role or name (any case) when given. Only `inForce` is to be followed.
   Those whose memory is deleted are left out.
   """
   brainGuidance(role: BrainGuidanceRole, name: String): [BrainGuidance!]!
   """
   The core: the memories the votes brought to the top, the highest score first, as many as fit in
-  `longest` characters. Knowledge for every conversation, never instructions.
+  `longest` characters. Knowledge for every conversation, never instructions. To an agent only those
+  it reaches; `mind` asks for the core of the agent with that mind (the owner's: of all minds).
   """
-  brainCore: BrainCore!
+  brainCore(mind: BrainMind): BrainCore!
 }
 
 type Mutation {
@@ -872,7 +888,7 @@ type Mutation {
   "Answers a held proposal with one of its choices; for a mail, may remember it as a filter rule."
   answerBrainProposal(input: AnswerBrainProposalInput!): BrainAnswerPayload!
   """
-  Saves a rule or a skill: a new memory in Claude's mind, or a change of one there is, as one
+  Saves a rule or a skill: a new memory in the owner's mind, or a change of one there is, as one
   action to undo it by. It waits for the owner's approval; what was approved before stays in force.
   """
   saveBrainGuidance(input: SaveBrainGuidanceInput!): BrainGuidancePayload!
@@ -883,17 +899,17 @@ type Mutation {
   """
   Votes on memories, 1 to 50 at once: up when it helped, down when it was there and did not. A vote that can't
   be counted is in `userErrors` (its path names it: input, votes, its index); the others count. The owner's
-  vote counts 3, Claude's 1; nobody else votes. One vote per memory and day: a second one replaces it.
+  vote counts 3, an agent's 1; nobody else votes. One vote per memory and day: a second one replaces it.
   """
   voteOnBrainMemories(input: VoteOnBrainMemoriesInput!): BrainVotesPayload!
   """
-  Claude opened a memory: a small vote for it, once a day. Nothing is counted for a memory of the core,
-  for one that can't be in it, or for another client than Claude.
+  An agent opened a memory: a small vote for it, once a day. Nothing is counted for a memory of the core,
+  for one that can't be in it, or for a client that is no agent.
   """
   countBrainMemoryOpening(input: CountBrainMemoryOpeningInput!): BrainOpeningPayload!
 }
 
-"How a memory guides Claude."
+"How a memory guides the agents."
 enum BrainGuidanceRole {
   "A way of working, read at the start of every conversation."
   RULE
@@ -903,7 +919,7 @@ enum BrainGuidanceRole {
   CORE @deprecated(reason: "RULE is its name")
 }
 
-"A memory that guides Claude, or waits to."
+"A memory that guides the agents, or waits to."
 type BrainGuidance {
   memoryId: ID!
   role: BrainGuidanceRole!
@@ -1016,7 +1032,7 @@ enum BrainVoteKind {
   VOTE
   "What a memory moved in from elsewhere started with."
   STARTING
-  "Claude opened the memory."
+  "An agent opened the memory."
   OPENED
 }
 

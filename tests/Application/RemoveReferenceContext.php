@@ -11,6 +11,7 @@ use App\Application\RemoveReference\RemoveReference;
 use App\Application\Shared\Data\By;
 use App\Domain\Memory\Kind;
 use App\Domain\Memory\Maker;
+use App\Domain\Memory\Mind;
 use Behat\Behat\Context\Context;
 use Behat\Step\Then;
 use Behat\Step\When;
@@ -50,7 +51,7 @@ final class RemoveReferenceContext implements Context
     #[Then(':title has no references')]
     public function hasNoReferences(string $title): void
     {
-        Assert::same($this->views->view($this->named->memory($title))->references ?? null, []);
+        Assert::same($this->views->view($this->named->memory($title), Mind::cases())->references ?? null, []);
     }
 
     #[Then('it is refused: the activities service finds :title by :address')]

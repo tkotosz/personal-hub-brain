@@ -6,7 +6,7 @@ Feature: Import memories
   Rules:
     - An import brings memories with their notes, aliases, references and links exactly as they were: their ids, who made them and when are kept.
     - It is one action of the system; undoing it takes the whole import back.
-    - Nothing is imported when anything in it is already there: a memory, note, alias, reference or link of the same id, a reference's address (in either mind), an alias's name on its memory (whatever the letters' case), or the same thing twice in the import.
+    - Nothing is imported when anything in it is already there: a memory, note, alias, reference or link of the same id, a reference's address (in any mind), an alias's name on its memory (whatever the letters' case), or the same thing twice in the import.
     - Every memory it points at must be there, in the import or in the brain: the memory a note, alias or reference is on, both ends of a link, a memory's origin and where it happened or was recorded.
     - A memory comes in after the memories of the import it points at; memories pointing at each other in a circle are refused.
     - A dry run checks everything and records nothing.

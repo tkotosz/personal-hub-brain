@@ -21,7 +21,7 @@ use RuntimeException;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipelines;
 
-/** `Mutation.voteOnBrainMemories(input)`: VoteOnMemories, by the admin app (the owner) or Claude. */
+/** `Mutation.voteOnBrainMemories(input)`: VoteOnMemories, by the admin app (the owner) or an agent. */
 final readonly class VoteOnBrainMemoriesMutation
 {
     public function __construct(private Pipelines $pipelines, private Caller $caller)

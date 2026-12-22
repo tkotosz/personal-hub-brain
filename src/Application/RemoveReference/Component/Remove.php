@@ -31,7 +31,7 @@ final readonly class Remove
     public function __invoke(
         ReferenceToRemove $remove,
     ): ItemToRecord|InvalidValue|NotFound|MemoryIsDeleted|LeadingReference {
-        $reference = $this->items->reference($remove->reference);
+        $reference = $this->items->reference($remove->by, $remove->reference);
         if (!$reference instanceof Reference) {
             return $reference;
         }

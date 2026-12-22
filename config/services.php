@@ -104,7 +104,7 @@ return [
     ClockInterface::class => SystemClock::class,
     // the owner's filter rules, in the change log's tables
     FilterRules::class => PostgresFilterRules::class,
-    // which memories guide Claude, with the text the owner approved
+    // which memories guide the agents, with the text the owner approved
     GuidanceBook::class => PostgresGuidanceBook::class,
     // the votes on memories, which decide the core
     VoteBook::class => PostgresVoteBook::class,

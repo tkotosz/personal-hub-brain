@@ -9,6 +9,7 @@ use App\Application\GetMemory\GetMemory;
 use App\Application\GetMemory\ReadModel\LinkedMemory;
 use App\Application\GetMemory\ReadModel\MemoryView;
 use App\Domain\Memory\Alias;
+use App\Domain\Memory\Maker;
 use App\Domain\Memory\Memory;
 use App\Domain\Memory\Note;
 use App\Domain\Memory\Reference;
@@ -35,7 +36,7 @@ final class GetMemoryContext implements Context
     {
         ($this->run)(fn (): mixed => $this->pipelines->run(
             GetMemory::class,
-            new WhichMemory($this->named->ref($title)),
+            new WhichMemory(Maker::Owner, $this->named->ref($title)),
         ));
     }
 
@@ -44,7 +45,7 @@ final class GetMemoryContext implements Context
     {
         ($this->run)(fn (): mixed => $this->pipelines->run(
             GetMemory::class,
-            new WhichMemory('owner/00000000-0000-7000-8000-999999999999'),
+            new WhichMemory(Maker::Owner, 'owner/00000000-0000-7000-8000-999999999999'),
         ));
     }
 

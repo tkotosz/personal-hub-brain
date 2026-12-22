@@ -14,6 +14,7 @@ use App\Application\SearchMemories\ReadModel\SearchHit;
 use App\Domain\Meaning\TextRole;
 use App\Domain\Memory\InvalidValue;
 use App\Domain\Memory\Kind;
+use App\Domain\Memory\Maker;
 use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\Mind;
 use App\Tests\Support\TestEmbedder;
@@ -26,7 +27,16 @@ final class SearchTest extends TestCase
 {
     public function testTheQueryIsReadIntoFilters(): void
     {
-        $query = new SearchQuery('Vízóra', 'topic', 'both', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', true, 5);
+        $query = new SearchQuery(
+            Maker::Claude,
+            'Vízóra',
+            'topic',
+            'all',
+            '2026-03-01T00:00:00Z',
+            '2026-04-01T00:00:00Z',
+            true,
+            5,
+        );
         $meaning = $this->asked($query)?->meaning;
 
         self::assertEquals(new SearchFilters(
@@ -116,7 +126,7 @@ final class SearchTest extends TestCase
         ];
         yield 'no such mind' => [
             self::query(mind: 'mine'),
-            new InvalidValue('mind', '"mine" is not owner, claude or both'),
+            new InvalidValue('mind', '"mine" is not owner, claude, chatgpt, gemini or all'),
         ];
         yield 'a start that is no moment' => [
             self::query(from: 'soon-ish moment'),
@@ -234,8 +244,9 @@ final class SearchTest extends TestCase
         ?string $from = null,
         ?string $to = null,
         ?int $most = 20,
+        Maker $reader = Maker::Owner,
     ): SearchQuery {
-        return new SearchQuery($words, $kind, $mind, $from, $to, false, $most);
+        return new SearchQuery($reader, $words, $kind, $mind, $from, $to, false, $most);
     }
 
     /**

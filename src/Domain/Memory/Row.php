@@ -37,7 +37,7 @@ final class Row
     {
         $mind = Mind::tryFrom(is_string($row[$column] ?? null) ? $row[$column] : '');
 
-        return $mind ?? new InvalidValue($column, 'is not a mind: owner or claude');
+        return $mind ?? new InvalidValue($column, 'is not a mind: owner, claude, chatgpt or gemini');
     }
 
     /** @param array<string, mixed> $row */
@@ -72,7 +72,8 @@ final class Row
     {
         $maker = Maker::tryFrom(is_string($row[$column] ?? null) ? $row[$column] : '');
 
-        return $maker ?? new InvalidValue($column, 'is not a maker: owner, claude, automations or system');
+        return $maker
+            ?? new InvalidValue($column, 'is not a maker: owner, claude, chatgpt, gemini, automations or system');
     }
 
     /** @param array<string, mixed> $row */

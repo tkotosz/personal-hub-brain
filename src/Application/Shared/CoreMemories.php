@@ -10,6 +10,7 @@ use App\Domain\Guidance\GuidanceBook;
 use App\Domain\Memory\Kind;
 use App\Domain\Memory\Link;
 use App\Domain\Memory\LinkType;
+use App\Domain\Memory\Maker;
 use App\Domain\Memory\Memory;
 use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\MemoryStore;
@@ -42,7 +43,7 @@ final readonly class CoreMemories
      *
      * @throws RuntimeException the store is down
      */
-    public function now(): Core
+    public function now(Maker $reader): Core
     {
         $now = $this->clock->now();
         $in = [];
@@ -52,7 +53,7 @@ final readonly class CoreMemories
             if ($voted->score <= 0 || count($next) === Core::MOST_NEXT) {
                 break;
             }
-            $memory = $this->store->memory($voted->memory);
+            $memory = $reader->reaches($voted->memory->mind) ? $this->store->memory($voted->memory) : null;
             if ($memory === null || $memory->isDeleted() || $this->whyNot($memory) !== null) {
                 continue;
             }

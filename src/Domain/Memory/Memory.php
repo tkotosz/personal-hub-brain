@@ -191,6 +191,35 @@ final readonly class Memory
         return false;
     }
 
+    /**
+     * It without what it points at in other minds than these.
+     *
+     * @param non-empty-list<Mind> $minds
+     */
+    public function pointingInto(array $minds): self
+    {
+        $within = static fn (?MemoryRef $memory): ?MemoryRef
+            => $memory !== null && in_array($memory->mind, $minds, true) ? $memory : null;
+
+        return new self(
+            $this->ref,
+            $this->kind,
+            $this->title,
+            $this->why,
+            $this->appliesWhen,
+            $this->origin->cameFrom($within($this->origin->memory)),
+            $this->happenedAt,
+            $within($this->happenedIn),
+            $this->happenedShape,
+            $this->recordedAt,
+            $within($this->recordedIn),
+            $this->recordedShape,
+            $this->properties,
+            $this->madeBy,
+            $this->deletedAt,
+        );
+    }
+
     private static function title(mixed $title): string|InvalidValue
     {
         $title = is_string($title) ? trim($title) : '';

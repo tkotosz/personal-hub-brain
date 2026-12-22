@@ -36,6 +36,6 @@ final readonly class ListPage
             }
         }
 
-        return $this->history->page(min($first, self::MOST), $after);
+        return $this->history->page($page->reader, min($first, self::MOST), $after);
     }
 }

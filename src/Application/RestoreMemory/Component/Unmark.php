@@ -29,7 +29,7 @@ final readonly class Unmark
     /** @throws RuntimeException the store is down */
     public function __invoke(MemoryToRestore $restore): MemoryToRecord|InvalidValue|NotFound|NotDeleted|MergedAway
     {
-        $memory = $this->memories->any($restore->memory);
+        $memory = $this->memories->any($restore->by, $restore->memory);
         if (!$memory instanceof Memory) {
             return $memory;
         }

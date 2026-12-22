@@ -24,4 +24,10 @@ final readonly class Origin
 
         return new self($text, $memory, $evidence);
     }
+
+    /** The same words with this memory behind them, or none. */
+    public function cameFrom(?MemoryRef $memory): self
+    {
+        return new self($this->text, $memory, $this->evidence);
+    }
 }

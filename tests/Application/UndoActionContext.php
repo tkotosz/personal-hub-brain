@@ -120,7 +120,7 @@ final class UndoActionContext implements Context
     /** The newest action of the change log. */
     private function latest(): Action
     {
-        $latest = $this->history->page(1, null)->actions[0] ?? null;
+        $latest = $this->history->page(Maker::Owner, 1, null)->actions[0] ?? null;
         Assert::notNull($latest, 'Nothing is recorded');
 
         return $latest->action;
@@ -129,7 +129,7 @@ final class UndoActionContext implements Context
     /** The id of the latest action recorded for this reason. */
     private function action(string $reason): string
     {
-        foreach ($this->history->page(100, null)->actions as $summary) {
+        foreach ($this->history->page(Maker::Owner, 100, null)->actions as $summary) {
             if ($summary->action->reason === $reason) {
                 return $summary->action->id->asString();
             }

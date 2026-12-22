@@ -28,7 +28,7 @@ final readonly class MakeReference
 
     public function __invoke(ReferenceToAdd $add): ItemToRecord|InvalidValue|NotFound|MemoryIsDeleted|ReferenceTaken
     {
-        $memory = $this->memories->live($add->memory);
+        $memory = $this->memories->live($add->by, $add->memory);
         if (!$memory instanceof Memory) {
             return $memory;
         }
@@ -46,7 +46,7 @@ final readonly class MakeReference
         if ($reference instanceof InvalidValue) {
             return $reference;
         }
-        $taken = $this->store->referenceAt($reference->address);
+        $taken = $this->store->referenceAt($reference->address, $add->by->maker->minds());
         if ($taken !== null) {
             return new ReferenceTaken($reference->address, $taken->memory());
         }

@@ -6,7 +6,7 @@ namespace App\Application\ListGuidance\Data;
 
 use App\Application\Shared\Data\ListedGuidance;
 
-/** What guides Claude, or waits to, the first asked for first. */
+/** What guides the agents, or waits to, the first asked for first. */
 final readonly class GuidanceList
 {
     /** @param list<ListedGuidance> $guidance */

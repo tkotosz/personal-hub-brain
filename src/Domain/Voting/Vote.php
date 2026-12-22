@@ -12,7 +12,7 @@ use App\Domain\Memory\Row;
 use DateTimeImmutable;
 
 /**
- * One vote on a memory, by the owner or by Claude: its points (below 0 for a vote down) and why. It
+ * One vote on a memory, by the owner or by an agent: its points (below 0 for a vote down) and why. It
  * fades: it counts half after `HALVED_AFTER_DAYS`, and nothing after `FORGOTTEN_AFTER_DAYS`.
  */
 final readonly class Vote
@@ -22,9 +22,9 @@ final readonly class Vote
     public const int LONGEST_REASON = 300;
     /** How many votes up a memory moved in from elsewhere may start with. */
     public const int MOST_STARTING = 5;
-    /** The owner votes rarely, Claude in every conversation. */
+    /** The owner votes rarely, an agent in every conversation. */
     private const float OF_THE_OWNER = 3.0;
-    private const float OF_CLAUDE = 1.0;
+    private const float OF_AN_AGENT = 1.0;
     private const float OF_AN_OPENING = 0.2;
     private const int SECONDS_A_DAY = 86_400;
 
@@ -46,7 +46,7 @@ final readonly class Vote
         ?string $reason,
         DateTimeImmutable $at,
     ): self|InvalidValue {
-        $points = $by === Maker::Owner ? self::OF_THE_OWNER : self::OF_CLAUDE;
+        $points = $by === Maker::Owner ? self::OF_THE_OWNER : self::OF_AN_AGENT;
 
         return self::explained($memory, $by, VoteKind::Vote, $up ? $points : -$points, $reason, $at);
     }

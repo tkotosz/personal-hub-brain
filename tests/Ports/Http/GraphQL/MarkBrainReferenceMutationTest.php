@@ -61,7 +61,7 @@ final class MarkBrainReferenceMutationTest extends TestCase
                 'context' => 'the phone', 'reason' => 'it no longer opens']],
         ), [MarkReference::class => StandIn::giving(self::recorded()), GetMemory::class => $get]);
 
-        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::MEMORY), $get->received());
         self::assertSame(['data' => ['markBrainReference' => [
             'memory' => ['id' => self::MEMORY],
             'actionId' => self::ACTION,

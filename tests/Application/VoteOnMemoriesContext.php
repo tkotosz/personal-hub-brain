@@ -72,7 +72,7 @@ final class VoteOnMemoriesContext implements Context
         $this->vote(Maker::Claude, $asked);
     }
 
-    #[When('/^(the owner|Claude|an automation|the brain) votes "([^"]*)" (up|down)$/')]
+    #[When('/^(the owner|Claude|ChatGPT|Gemini|an automation|the brain) votes "([^"]*)" (up|down)$/')]
     public function votes(string $who, string $name, string $vote): void
     {
         $this->vote(VotesContext::maker($who), [$name => new MemoryVote($this->named->ref($name), $vote === 'up')]);
@@ -169,6 +169,12 @@ final class VoteOnMemoriesContext implements Context
         Assert::isInstanceOf($this->refusalOf('none'), NotFound::class);
     }
 
+    #[Then('the vote on :name is refused: there is no such memory')]
+    public function thereIsNoSuchMemoryAs(string $name): void
+    {
+        Assert::isInstanceOf($this->refusalOf($name), NotFound::class);
+    }
+
     #[Then('/^the vote on "([^"]*)" is refused: it is (a rule or a skill|from a mail)$/')]
     public function itCantBeInTheCore(string $name, string $what): void
     {
@@ -178,7 +184,7 @@ final class VoteOnMemoriesContext implements Context
         Assert::same($why->why, $what === 'from a mail' ? Unfit::FromMail : Unfit::Guides);
     }
 
-    #[Then('it is refused: only the owner and Claude vote')]
+    #[Then('it is refused: only the owner and the agents vote')]
     public function onlyTheOwnerAndClaudeVote(): void
     {
         Assert::isInstanceOf($this->lastResult->value, NotAVoter::class);

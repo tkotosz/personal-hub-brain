@@ -114,7 +114,7 @@ final class MemoryViewsTest extends TestCase
             $link($chain, $bike, '2026-12-20T13:00:00.000000+00:00'),
         ]));
 
-        $view = $views->view($bike);
+        $view = $views->view($bike, Mind::cases());
 
         self::assertNotNull($view);
         self::assertSame('The bike', $view->memory->title);
@@ -131,8 +131,56 @@ final class MemoryViewsTest extends TestCase
         self::assertNotNull($view->happenedIn);
         self::assertSame('Budapest', $view->happenedIn->title);
         self::assertTrue($view->happenedIn->isDeleted());
-        self::assertNull($views->view(self::ref($store)));
-        self::assertNull($views->view(new MemoryRef(Mind::Claude, $bike->id)), 'the other mind holds no such memory');
+        self::assertNull($views->view(self::ref($store), Mind::cases()));
+        self::assertNull(
+            $views->view(new MemoryRef(Mind::Claude, $bike->id), Mind::cases()),
+            'the other mind holds no such memory',
+        );
+    }
+
+    /** @param Closure(): array{MemoryStore, MemoryViews} $make */
+    #[DataProvider('views')]
+    public function testWhatIsInAnotherMindThanThoseAskedForIsLeftOut(Closure $make): void
+    {
+        [$store, $views] = $make();
+        [$place, $trip] = [self::ref($store), self::ref($store)];
+        $theirs = new MemoryRef(Mind::Gemini, $store->nextId());
+        $at = ['happened_in_mind' => 'gemini', 'happened_in_id' => $theirs->id->asString()];
+        self::assertNull($store->record(self::action($store), [
+            RowChange::add(Table::Memories, TestRows::memory($place->id)),
+            RowChange::add(Table::Memories, TestRows::memory($theirs->id, Mind::Gemini, [
+                'happened_in_mind' => 'owner',
+                'happened_in_id' => $place->id->asString(),
+            ])),
+            RowChange::add(Table::Memories, TestRows::memory($trip->id, with: [
+                ...$at,
+                'origin_mind' => 'gemini',
+                'origin_id' => $theirs->id->asString(),
+                'recorded_in_mind' => 'gemini',
+                'recorded_in_id' => $theirs->id->asString(),
+            ])),
+            RowChange::add(Table::Links, TestRows::link($store->nextId(), $trip, $theirs)),
+            RowChange::add(Table::Links, TestRows::link($store->nextId(), $theirs, $trip)),
+        ]));
+
+        $view = $views->view($trip, [Mind::Owner, Mind::Claude]);
+        self::assertNotNull($view);
+        self::assertNull($view->happenedIn);
+        self::assertSame(
+            [null, null, null],
+            [$view->memory->happenedIn, $view->memory->recordedIn, $view->memory->origin->memory],
+        );
+        self::assertSame('the owner said so', $view->memory->origin->text);
+        self::assertSame([], $view->links);
+        self::assertSame(0, $views->view($place, [Mind::Owner, Mind::Claude])?->happenedHereCount);
+        self::assertSame([], $views->view($place, [Mind::Owner, Mind::Claude])->happenedHere);
+
+        $whole = $views->view($trip, [Mind::Owner, Mind::Gemini]);
+        self::assertNotNull($whole);
+        self::assertEquals($theirs, $whole->happenedIn?->ref);
+        self::assertEquals($theirs, $whole->memory->origin->memory);
+        self::assertCount(2, $whole->links);
+        self::assertSame(1, $views->view($place, [Mind::Owner, Mind::Gemini])?->happenedHereCount);
     }
 
     /** @param Closure(): array{MemoryStore, MemoryViews} $make */
@@ -168,7 +216,7 @@ final class MemoryViewsTest extends TestCase
             RowChange::add(Table::Memories, TestRows::memory($elsewhere->id)),
         ]));
 
-        $view = $views->view($place);
+        $view = $views->view($place, Mind::cases());
 
         self::assertNotNull($view);
         self::assertSame(3, $view->happenedHereCount);
@@ -176,7 +224,7 @@ final class MemoryViewsTest extends TestCase
             [$summer2026, $summer2025, $noTime],
             array_map(static fn (Memory $here): MemoryRef => $here->ref, $view->happenedHere),
         );
-        $nothingHere = $views->view($elsewhere);
+        $nothingHere = $views->view($elsewhere, Mind::cases());
         self::assertNotNull($nothingHere);
         self::assertSame(0, $nothingHere->happenedHereCount);
         self::assertSame([], $nothingHere->happenedHere);
@@ -201,7 +249,7 @@ final class MemoryViewsTest extends TestCase
         }
         self::assertNull($store->record(self::action($store), $rows));
 
-        $view = $views->view($place);
+        $view = $views->view($place, Mind::cases());
 
         self::assertNotNull($view);
         self::assertSame(MemoryView::HAPPENED_HERE + 1, $view->happenedHereCount);

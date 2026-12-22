@@ -10,6 +10,8 @@ use App\Application\SearchMemories\Data\SearchResults;
 use App\Application\SearchMemories\SearchMemories;
 use App\Domain\Memory\InvalidValue;
 use App\Presentation\Http\GraphQL\Arguments;
+use App\Presentation\Http\GraphQL\Caller;
+use App\Presentation\Http\GraphQL\Client;
 use App\Presentation\Http\GraphQL\Shapes;
 use App\Presentation\Http\GraphQL\UserErrors;
 use GraphQL\Error\UserError;
@@ -24,7 +26,7 @@ use Turnout\Pipelines;
  */
 final readonly class BrainSearchQuery
 {
-    public function __construct(private Pipelines $pipelines)
+    public function __construct(private Pipelines $pipelines, private Caller $caller)
     {
     }
 
@@ -32,10 +34,11 @@ final readonly class BrainSearchQuery
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
-    public function __invoke(array $args): array
+    public function __invoke(array $args, Client $client): array
     {
         $first = $args['first'] ?? null;
         $results = $this->pipelines->run(SearchMemories::class, new SearchQuery(
+            $this->caller->maker($client),
             Arguments::string($args, 'words') ?? '',
             Arguments::enum($args, 'kind'),
             Arguments::enum($args, 'mind') ?? 'owner',

@@ -34,6 +34,8 @@ final class ApproveBrainGuidanceMutationTest extends TestCase
     {
         yield 'the admin app' => [['x-hub-client' => 'admin-app'], Maker::Owner];
         yield 'claude' => [['x-hub-client' => 'claude'], Maker::Claude];
+        yield 'chatgpt' => [['x-hub-client' => 'chatgpt'], Maker::ChatGpt];
+        yield 'gemini' => [['x-hub-client' => 'gemini'], Maker::Gemini];
         yield 'automations' => [['x-hub-client' => 'automations'], Maker::Automations];
         yield 'an unknown client' => [['x-hub-client' => 'someone'], Maker::System];
         yield 'none named' => [[], Maker::System];

@@ -45,7 +45,7 @@ final readonly class UnmergeBrainMemoriesMutation
 
         return match (true) {
             $unmerged instanceof Unmerged => [
-                'memory' => $this->shapes->memoryAt($unmerged->back->asString()),
+                'memory' => $this->shapes->memoryAt($this->caller->maker($client), $unmerged->back->asString()),
                 'actionId' => $unmerged->action->asString(),
                 'userErrors' => [],
             ],

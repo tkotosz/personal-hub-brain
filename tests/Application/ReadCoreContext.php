@@ -52,7 +52,7 @@ final class ReadCoreContext implements Context
     #[When('Claude reads the core')]
     public function claudeReadsTheCore(): void
     {
-        ($this->run)(fn (): mixed => $this->pipelines->run(ReadCore::class, new CoreToRead()));
+        ($this->run)(fn (): mixed => $this->pipelines->run(ReadCore::class, new CoreToRead(Maker::Claude)));
     }
 
     #[Then('the core is empty')]

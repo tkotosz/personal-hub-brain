@@ -18,10 +18,10 @@ use LogicException;
  * What the brain announces about an action, derived from its row changes and the touched
  * memories as they are after it (both stores use it, so they announce the same).
  *
- * For each touched memory, both minds: one lifecycle event (`brain.memory.created`, `.merged`,
+ * For each touched memory, in every mind: one lifecycle event (`brain.memory.created`, `.merged`,
  * `.deleted`, `.restored`, or `.changed` for anything else). For each touched memory of the
  * owner's mind, then its search document: updated, or deleted when the memory is gone or deleted.
- * Claude's mind is never sent to search.
+ * An agent's mind is never sent to search.
  */
 final class Announcements
 {

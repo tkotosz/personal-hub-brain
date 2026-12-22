@@ -13,7 +13,7 @@ use App\Domain\Memory\InvalidValue;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** Claude opened a memory: a small vote for it. */
+/** An agent opened a memory: a small vote for it. */
 final readonly class CountOpening
 {
     /** @return Pipeline<MemoryOpened, OpeningSeen, InvalidValue|NotFound|MemoryIsDeleted|BrokenPipe> */

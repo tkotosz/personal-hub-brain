@@ -13,7 +13,7 @@ use Turnout\Pipeline\DomainError;
  */
 final readonly class UndoBlocked implements DomainError
 {
-    /** @param list<Action> $by the actions in the way, oldest first */
+    /** @param list<Action> $by the actions in the way, oldest first; an agent's lacks those on another agent's memories */
     public function __construct(public array $by)
     {
     }

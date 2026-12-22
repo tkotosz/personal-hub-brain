@@ -53,7 +53,7 @@ final class RowsTest extends TestCase
         ];
         yield 'an id for a place only' => [
             ['happened_in_id' => self::ID],
-            new InvalidValue('happened_in_mind', 'is not a mind: owner or claude'),
+            new InvalidValue('happened_in_mind', 'is not a mind: owner, claude, chatgpt or gemini'),
         ];
         yield 'properties that are a list' => [
             ['properties' => [1, 2]],
@@ -62,7 +62,7 @@ final class RowsTest extends TestCase
         yield 'a why that is no text' => [['why' => 3], new InvalidValue('why', 'is not text')];
         yield 'an unknown maker' => [
             ['made_by' => 'someone'],
-            new InvalidValue('made_by', 'is not a maker: owner, claude, automations or system'),
+            new InvalidValue('made_by', 'is not a maker: owner, claude, chatgpt, gemini, automations or system'),
         ];
         yield 'no moment' => [
             ['recorded_at' => 'yesterday-ish'],

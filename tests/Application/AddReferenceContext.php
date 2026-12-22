@@ -11,6 +11,7 @@ use App\Application\Shared\Data\Recorded;
 use App\Application\Shared\Data\ReferenceToAdd;
 use App\Application\Shared\Error\ReferenceTaken;
 use App\Domain\Memory\Maker;
+use App\Domain\Memory\Mind;
 use App\Domain\Memory\Reference;
 use Behat\Behat\Context\Context;
 use Behat\Step\Then;
@@ -47,7 +48,7 @@ final class AddReferenceContext implements Context
     #[Then('the references of :title are :address')]
     public function hasTheReference(string $title, string $address): void
     {
-        $references = $this->views->view($this->named->memory($title))->references ?? [];
+        $references = $this->views->view($this->named->memory($title), Mind::cases())->references ?? [];
         Assert::same(array_map(static fn (Reference $r): string => $r->address, $references), [$address]);
     }
 

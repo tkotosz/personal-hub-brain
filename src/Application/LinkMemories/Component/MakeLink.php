@@ -35,11 +35,11 @@ final readonly class MakeLink
     public function __invoke(
         LinkToMake $make,
     ): ItemToRecord|InvalidValue|NotFound|MemoryIsDeleted|LinkToItself|AlreadyLinked {
-        $from = $this->memories->live($make->from, 'from');
+        $from = $this->memories->live($make->by, $make->from, 'from');
         if (!$from instanceof Memory) {
             return $from;
         }
-        $to = $this->memories->live($make->to, 'to');
+        $to = $this->memories->live($make->by, $make->to, 'to');
         if (!$to instanceof Memory) {
             return $to;
         }

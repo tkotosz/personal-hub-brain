@@ -60,7 +60,7 @@ final class AddBrainReferenceMutationTest extends TestCase
             ['input' => self::input()],
         ), [AddReference::class => StandIn::giving(self::recorded()), GetMemory::class => $get]);
 
-        self::assertEquals(new WhichMemory(self::MEMORY), $get->received());
+        self::assertEquals(new WhichMemory(Maker::Owner, self::MEMORY), $get->received());
         self::assertSame(['data' => ['addBrainReference' => [
             'memory' => ['id' => self::MEMORY],
             'actionId' => self::ACTION,

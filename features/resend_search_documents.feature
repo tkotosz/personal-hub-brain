@@ -5,7 +5,7 @@ Feature: Send the search documents again
 
   Rules:
     - When the request names the brain, or every service, the brain sends the search document of every memory of the owner that is not deleted, then says the reindex is completed with how many it sent.
-    - Claude's memories and deleted memories are not sent.
+    - The agents' memories and deleted memories are not sent.
     - A request for other services only is left alone: nothing is sent, not even a completion.
 
   Background:

@@ -9,6 +9,7 @@ use App\Application\RecentActions\ReadModel\ActionPage;
 use App\Application\RecentActions\ReadModel\ActionSummary;
 use App\Domain\ChangeLog\RecordedAction;
 use App\Domain\Memory\Id;
+use App\Domain\Memory\Maker;
 
 /** RecentActions' read model over the in-memory store's change log, for the tests; ordered as PostgresActionHistory. */
 final readonly class InMemoryActionHistory implements ActionHistory
@@ -17,9 +18,12 @@ final readonly class InMemoryActionHistory implements ActionHistory
     {
     }
 
-    public function page(int $first, ?Id $after): ActionPage
+    public function page(Maker $reader, int $first, ?Id $after): ActionPage
     {
-        $log = $this->store->log();
+        $log = array_values(array_filter(
+            $this->store->log(),
+            static fn (RecordedAction $recorded): bool => $recorded->isOpenTo($reader),
+        ));
         $total = count($log);
         $newestFirst = array_reverse($log);
         if ($after !== null) {

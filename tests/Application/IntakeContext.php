@@ -436,7 +436,7 @@ final class IntakeContext implements Context
     #[Then('no memory holds :address')]
     public function noMemoryHolds(string $address): void
     {
-        Assert::null($this->store->referenceAt($address));
+        Assert::null($this->store->referenceAt($address, Mind::cases()));
     }
 
     #[Then('/^the reference "([^"]+)" keeps the small copy (\{.*\})$/')]
@@ -525,7 +525,7 @@ final class IntakeContext implements Context
 
     private function reference(string $address): Reference
     {
-        $reference = $this->store->referenceAt($address);
+        $reference = $this->store->referenceAt($address, Mind::cases());
         Assert::notNull($reference, "No memory holds {$address}");
 
         return $reference;

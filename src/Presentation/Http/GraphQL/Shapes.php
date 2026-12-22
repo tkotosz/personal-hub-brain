@@ -9,6 +9,7 @@ use App\Application\GetMemory\GetMemory;
 use App\Application\GetMemory\ReadModel\LinkedMemory;
 use App\Application\GetMemory\ReadModel\MemoryView;
 use App\Domain\Memory\Alias;
+use App\Domain\Memory\Maker;
 use App\Domain\Memory\Memory;
 use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\Note;
@@ -40,10 +41,10 @@ final readonly class Shapes
      *
      * @return callable(): (array<string, mixed>|null)
      */
-    public function memoryAt(string $ref): callable
+    public function memoryAt(Maker $reader, string $ref): callable
     {
-        return function () use ($ref): ?array {
-            $view = $this->pipelines->run(GetMemory::class, new WhichMemory($ref));
+        return function () use ($reader, $ref): ?array {
+            $view = $this->pipelines->run(GetMemory::class, new WhichMemory($reader, $ref));
             if ($view instanceof BrokenPipe) {
                 throw new RuntimeException('The memory could not be read', 0, $view->exception);
             }

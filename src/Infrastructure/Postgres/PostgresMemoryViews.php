@@ -12,6 +12,7 @@ use App\Domain\Memory\Alias;
 use App\Domain\Memory\Link;
 use App\Domain\Memory\Memory;
 use App\Domain\Memory\MemoryRef;
+use App\Domain\Memory\Mind;
 use App\Domain\Memory\Note;
 use App\Domain\Memory\Reference;
 use PDO;
@@ -23,12 +24,13 @@ final readonly class PostgresMemoryViews implements MemoryViews
     {
     }
 
-    public function view(MemoryRef $memory): ?MemoryView
+    public function view(MemoryRef $memory, array $minds): ?MemoryView
     {
         $found = $this->memory($memory);
         if ($found === null) {
             return null;
         }
+        $found = $found->pointingInto($minds);
         $of = [$memory->mind->value, $memory->id->asString()];
         $notes = array_map(
             static fn (array $row): Note => PostgresRows::made(Note::fromRow($row)),
@@ -42,32 +44,37 @@ final readonly class PostgresMemoryViews implements MemoryViews
             static fn (array $row): Alias => PostgresRows::made(Alias::fromRow($row)),
             $this->rows->read(Table::Aliases, 'mind = ? AND memory_id = ?::uuid ORDER BY alias', $of),
         );
-        $here = 'happened_in_mind = ? AND happened_in_id = ?::uuid AND deleted_at IS NULL';
+        $here = 'happened_in_mind = ? AND happened_in_id = ?::uuid AND deleted_at IS NULL'
+            . " AND mind = ANY (string_to_array(?, ','))";
+        $within = [...$of, PostgresRows::mindNames($minds)];
         $happenedHere = array_map(
             static fn (array $row): Memory => PostgresRows::made(Memory::fromRow($row)),
             $this->rows->read(
                 Table::Memories,
                 "{$here} ORDER BY happened_from DESC NULLS LAST, id DESC LIMIT " . MemoryView::HAPPENED_HERE,
-                $of,
+                $within,
             ),
         );
         $count = $this->pdo->prepare("SELECT count(*)::text FROM memories WHERE {$here}");
-        $count->execute($of);
+        $count->execute($within);
 
         return new MemoryView(
             $found,
             $notes,
             $references,
             $aliases,
-            $this->links($memory),
+            $this->links($memory, $minds),
             $found->happenedIn === null ? null : $this->memory($found->happenedIn),
             $happenedHere,
             (int) (PostgresRows::fetched($count)[0]['count'] ?? 0),
         );
     }
 
-    /** @return list<LinkedMemory> the links from it and to it, oldest first, each with its other end */
-    private function links(MemoryRef $memory): array
+    /**
+     * @param non-empty-list<Mind> $minds
+     * @return list<LinkedMemory> the links from it and to it, oldest first, each with its other end
+     */
+    private function links(MemoryRef $memory, array $minds): array
     {
         $of = [$memory->mind->value, $memory->id->asString()];
         $links = [];
@@ -79,7 +86,8 @@ final readonly class PostgresMemoryViews implements MemoryViews
         foreach ($rows as $row) {
             $link = PostgresRows::made(Link::fromRow($row));
             $outgoing = $link->from->equals($memory);
-            $other = $this->memory($outgoing ? $link->to : $link->from);
+            $end = $outgoing ? $link->to : $link->from;
+            $other = in_array($end->mind, $minds, true) ? $this->memory($end) : null;
             if ($other !== null) {
                 $links[] = new LinkedMemory(
                     $link,

@@ -14,7 +14,7 @@ use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\MemoryStore;
 use RuntimeException;
 
-/** What the memories that guide Claude say now, read from the memories and their notes. */
+/** What the memories that guide the agents say now, read from the memories and their notes. */
 final readonly class GuidanceTexts
 {
     public function __construct(private MemoryStore $store, private GuidanceBook $book)

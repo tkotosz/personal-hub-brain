@@ -7,7 +7,7 @@ namespace App\Presentation\Http\GraphQL;
 use App\Application\Shared\Data\ListedGuidance;
 use App\Domain\Guidance\GuidanceText;
 
-/** A memory that guides Claude as GraphQL's `BrainGuidance`. */
+/** A memory that guides the agents as GraphQL's `BrainGuidance`. */
 final class GuidanceShapes
 {
     private function __construct()

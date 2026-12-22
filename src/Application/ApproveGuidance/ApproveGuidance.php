@@ -17,7 +17,7 @@ use App\Domain\Memory\InvalidValue;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The owner puts a rule's or a skill's text in force: from now on Claude follows it. */
+/** The owner puts a rule's or a skill's text in force: from now on the agents follow it. */
 final readonly class ApproveGuidance
 {
     /**

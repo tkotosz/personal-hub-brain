@@ -147,10 +147,11 @@ final class UserErrors
                 'path' => null,
                 'code' => 'UNDO_BLOCKED',
                 'message' => 'Later actions changed what it changed, point at a memory it made, or added again what it'
-                    . ' removed; undo them first, newest first: ' . implode(', ', array_map(
-                        static fn (Action $action): string => "{$action->id->asString()} ({$action->reason})",
-                        $error->by,
-                    )) . '.',
+                    . ' removed' . ($error->by === [] ? ': only the owner can undo it.' : '; undo them first, newest'
+                        . ' first: ' . implode(', ', array_map(
+                            static fn (Action $action): string => "{$action->id->asString()} ({$action->reason})",
+                            $error->by,
+                        )) . '.'),
             ],
             $error instanceof SameMemory => [
                 'path' => null,
@@ -257,7 +258,7 @@ final class UserErrors
             $error instanceof NotAVoter => [
                 'path' => null,
                 'code' => 'NOT_A_VOTER',
-                'message' => 'Only the owner (in the admin app) and Claude vote on memories.',
+                'message' => 'Only the owner (in the admin app) and the agents vote on memories.',
             ],
             $error instanceof CantBeInTheCore => [
                 'path' => null,

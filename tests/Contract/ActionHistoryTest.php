@@ -10,7 +10,9 @@ use App\Domain\ChangeLog\Action;
 use App\Domain\ChangeLog\RowChange;
 use App\Domain\ChangeLog\Table;
 use App\Domain\Memory\Maker;
+use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\MemoryStore;
+use App\Domain\Memory\Mind;
 use App\Infrastructure\Memory\InMemoryActionHistory;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
 use App\Infrastructure\Postgres\PostgresActionHistory;
@@ -75,7 +77,7 @@ final class ActionHistoryTest extends TestCase
         $undo = new Action($store->nextId(), Maker::Owner, 'undo: recorded first', null, self::at(), $higherId);
         $store->record($undo, [self::memory($store)]);
 
-        $page = $history->page(10, null);
+        $page = $history->page(Maker::Owner, 10, null);
 
         self::assertSame(
             ['undo: recorded first', 'recorded second', 'recorded first'],
@@ -107,9 +109,9 @@ final class ActionHistoryTest extends TestCase
             $store->record($action, [self::memory($store)]);
             $ids[$reason] = $action->id;
         }
-        $first = $history->page(2, null);
-        $second = $history->page(2, $ids['four']);
-        $third = $history->page(2, $ids['two']);
+        $first = $history->page(Maker::Owner, 2, null);
+        $second = $history->page(Maker::Owner, 2, $ids['four']);
+        $third = $history->page(Maker::Owner, 2, $ids['two']);
 
         self::assertSame(['five', 'four'], self::reasons($first->actions));
         self::assertTrue($first->hasNextPage);
@@ -118,8 +120,8 @@ final class ActionHistoryTest extends TestCase
         self::assertSame(['one'], self::reasons($third->actions));
         self::assertFalse($third->hasNextPage);
         self::assertSame(5, $third->total, 'the total is of the whole log, not of the page');
-        self::assertSame(['one'], self::reasons($history->page(5, $ids['two'])->actions));
-        self::assertSame([], $history->page(5, $ids['one'])->actions);
+        self::assertSame(['one'], self::reasons($history->page(Maker::Owner, 5, $ids['two'])->actions));
+        self::assertSame([], $history->page(Maker::Owner, 5, $ids['one'])->actions);
     }
 
     /** @param Closure(): array{MemoryStore, ActionHistory} $make */
@@ -131,7 +133,7 @@ final class ActionHistoryTest extends TestCase
             self::memory($store),
         ]);
 
-        $page = $history->page(5, $store->nextId());
+        $page = $history->page(Maker::Owner, 5, $store->nextId());
 
         self::assertSame([], $page->actions);
         self::assertFalse($page->hasNextPage);
@@ -140,11 +142,53 @@ final class ActionHistoryTest extends TestCase
 
     /** @param Closure(): array{MemoryStore, ActionHistory} $make */
     #[DataProvider('histories')]
+    public function testAnAgentGetsItsOwnActionsAndThoseThatTouchedNothingOfAnotherAgent(Closure $make): void
+    {
+        [$store, $history] = $make();
+        $owners = new MemoryRef(Mind::Owner, $store->nextId());
+        $theirs = new MemoryRef(Mind::ChatGpt, $store->nextId());
+        $record = static fn (Maker $by, string $reason, RowChange $change): mixed => $store->record(
+            new Action($store->nextId(), $by, $reason, null, self::at(), null),
+            [$change],
+        );
+        $record(Maker::Owner, 'the owner\'s', RowChange::add(Table::Memories, TestRows::memory($owners->id)));
+        $record(
+            Maker::ChatGpt,
+            'in another mind',
+            RowChange::add(Table::Memories, TestRows::memory($theirs->id, Mind::ChatGpt)),
+        );
+        $link = TestRows::link($store->nextId(), $owners, $theirs);
+        $record(Maker::Owner, 'a link to it', RowChange::add(Table::Links, $link));
+        $record(Maker::Owner, 'what came from it', RowChange::add(Table::Memories, TestRows::memory(
+            $store->nextId(),
+            with: ['origin_mind' => 'chatgpt', 'origin_id' => $theirs->id->asString()],
+        )));
+        $record(Maker::ChatGpt, 'theirs on the owner\'s', RowChange::add(
+            Table::Notes,
+            TestRows::note($store->nextId(), $owners),
+        ));
+        $record(Maker::Claude, 'its own, that took a link along', RowChange::remove(Table::Links, $link));
+
+        $claudes = $history->page(Maker::Claude, 10, null);
+        self::assertSame(
+            ['its own, that took a link along', 'theirs on the owner\'s', 'the owner\'s'],
+            self::reasons($claudes->actions),
+        );
+        self::assertSame(3, $claudes->total);
+        self::assertSame(6, $history->page(Maker::ChatGpt, 10, null)->total);
+        self::assertSame(6, $history->page(Maker::Owner, 10, null)->total);
+        self::assertSame(['theirs on the owner\'s'], self::reasons(
+            $history->page(Maker::Claude, 1, $claudes->actions[0]->action->id)->actions,
+        ));
+    }
+
+    /** @param Closure(): array{MemoryStore, ActionHistory} $make */
+    #[DataProvider('histories')]
     public function testAnEmptyLogHasNoPage(Closure $make): void
     {
         [, $history] = $make();
 
-        $page = $history->page(5, null);
+        $page = $history->page(Maker::Owner, 5, null);
 
         self::assertSame([], $page->actions);
         self::assertFalse($page->hasNextPage);

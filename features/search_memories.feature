@@ -10,7 +10,7 @@ Feature: Search memories
     - A memory found both by words and by its meaning comes before one found by either alone.
     - When the embedder does not answer, the search goes on by words alone and says so.
     - A match in the title comes before one in an alias, which comes before one in a note or the evidence.
-    - The owner's mind is searched unless Claude's or both are asked for; deleted memories only when asked.
+    - The owner's mind is searched unless an agent's or all are asked for; deleted memories only when asked.
     - A search can be narrowed to a kind and to when the memory happened.
     - At most the number asked for is given, with how many matched in all.
 

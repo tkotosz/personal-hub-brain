@@ -6,6 +6,7 @@ use App\Tests\Application\AddAliasContext;
 use App\Tests\Application\AddFilterRuleContext;
 use App\Tests\Application\AddNoteContext;
 use App\Tests\Application\AddReferenceContext;
+use App\Tests\Application\AgentsMindsContext;
 use App\Tests\Application\AnnouncementsContext;
 use App\Tests\Application\AnswerProposalContext;
 use App\Tests\Application\ApproveGuidanceContext;
@@ -82,6 +83,8 @@ return new Config()->withProfile(
             MeaningContext::class,
             GuidanceContext::class,
             VotesContext::class,
+            // what several agents see and change
+            AgentsMindsContext::class,
             // one per use case
             CreateMemoryContext::class,
             FindByAddressContext::class,

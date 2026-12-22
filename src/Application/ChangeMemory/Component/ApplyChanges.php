@@ -19,7 +19,7 @@ use RuntimeException;
 
 /**
  * The memory, not deleted, with the fields changed; every field checked again as a whole. On a
- * memory holding a reference of its kind's leading service, the owner and Claude can't change
+ * memory holding a reference of its kind's leading service, the owner and the agents can't change
  * what that service fills (the title, when and where it happened): the service does.
  */
 final readonly class ApplyChanges
@@ -42,7 +42,7 @@ final readonly class ApplyChanges
     public function __invoke(
         MemoryChanges $changes,
     ): MemoryToRecord|InvalidValue|NotFound|MemoryIsDeleted|FieldLocked {
-        $memory = $this->memories->live($changes->memory);
+        $memory = $this->memories->live($changes->by, $changes->memory);
         if (!$memory instanceof Memory) {
             return $memory;
         }

@@ -7,11 +7,12 @@ namespace App\Application\ImportMemories\Component;
 use App\Application\ImportMemories\Data\ImportPlan;
 use App\Application\ImportMemories\Error\AlreadyTaken;
 use App\Domain\Memory\MemoryStore;
+use App\Domain\Memory\Mind;
 use RuntimeException;
 
 /**
  * Nothing the import adds is there already, or in the import twice: no memory, note, alias,
- * reference or link of its id, no reference's address (in either mind), no alias's name on its
+ * reference or link of its id, no reference's address (in any mind), no alias's name on its
  * memory (whatever the letters' case).
  */
 final readonly class CheckNothingTaken
@@ -64,7 +65,7 @@ final readonly class CheckNothingTaken
                 ?? $taken('address', $reference->address)
                 ?? ($this->store->reference($reference->mind, $reference->id) === null
                     ? null : new AlreadyTaken('reference', $ref))
-                ?? ($this->store->referenceAt($reference->address) === null
+                ?? ($this->store->referenceAt($reference->address, Mind::cases()) === null
                     ? null : new AlreadyTaken('address', $reference->address));
             if ($problem !== null) {
                 return $problem;

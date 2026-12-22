@@ -12,7 +12,7 @@ final readonly class Core
 {
     /** How long the core may be, in characters. */
     public const int LONGEST = 10_000;
-    /** The least a memory's votes count together for it to be in the core: one vote of Claude's for 60 days. */
+    /** The least a memory's votes count together for it to be in the core: one vote of an agent's for 60 days. */
     public const float LEAST_SCORE = 0.5;
     /** How many of those not in it are told. */
     public const int MOST_NEXT = 20;

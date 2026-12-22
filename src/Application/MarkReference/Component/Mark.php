@@ -42,7 +42,7 @@ final readonly class Mark
         if ($since instanceof InvalidValue) {
             return $since;
         }
-        $reference = $this->items->reference($mark->reference);
+        $reference = $this->items->reference($mark->by, $mark->reference);
         if (!$reference instanceof Reference) {
             return $reference;
         }

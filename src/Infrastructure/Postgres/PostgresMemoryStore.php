@@ -109,9 +109,15 @@ final readonly class PostgresMemoryStore implements MemoryStore
         return $row === null ? null : PostgresRows::made(Reference::fromRow($row));
     }
 
-    public function referenceAt(string $address): ?Reference
+    public function referenceAt(string $address, array $minds): ?Reference
     {
-        $rows = $this->rows->read(Table::References, 'address = ? ORDER BY mind LIMIT 1', [$address]);
+        $named = PostgresRows::mindNames($minds);
+        $rows = $this->rows->read(
+            Table::References,
+            "address = ? AND mind = ANY (string_to_array(?, ','))"
+            . " ORDER BY array_position(string_to_array(?, ','), mind) LIMIT 1",
+            [$address, $named, $named],
+        );
 
         return $rows === [] ? null : PostgresRows::made(Reference::fromRow($rows[0]));
     }

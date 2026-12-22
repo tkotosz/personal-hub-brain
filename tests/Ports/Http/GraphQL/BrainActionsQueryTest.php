@@ -39,7 +39,7 @@ final class BrainActionsQueryTest extends TestCase
             [RecentActions::class => $list],
         );
 
-        self::assertEquals(new PageOfActions(5, self::SECOND), $list->received());
+        self::assertEquals(new PageOfActions(Maker::Owner, 5, self::SECOND), $list->received());
     }
 
     public function testNothingGivenIsTheFirstPageOfTheUsualSize(): void
@@ -48,7 +48,7 @@ final class BrainActionsQueryTest extends TestCase
 
         GraphQLPort::send(GraphQLPort::query(self::QUERY), [RecentActions::class => $list]);
 
-        self::assertEquals(new PageOfActions(null, null), $list->received());
+        self::assertEquals(new PageOfActions(Maker::Owner, null, null), $list->received());
     }
 
     public function testACursorThatIsNotOursNamesNoAction(): void
@@ -60,7 +60,7 @@ final class BrainActionsQueryTest extends TestCase
             [RecentActions::class => $list],
         );
 
-        self::assertEquals(new PageOfActions(null, ''), $list->received());
+        self::assertEquals(new PageOfActions(Maker::Owner, null, ''), $list->received());
         self::assertSame('after is not the id of an action', self::firstError($answer));
     }
 

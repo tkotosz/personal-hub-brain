@@ -9,7 +9,7 @@ Feature: Create a memory
     - A person's birthday, when given, is a day of the year as MM-DD (29 February too); the year they were born, when given, a whole number from 1900. Nothing else about a person is required or checked.
     - A contract's number, when given, is text as the provider writes it, not empty; nothing else about a contract or an organization is required or checked.
     - A coupon's barcode, when given, is the text it holds, not empty, with its format (code128, ean13 or qr); the least to spend a whole number, 0 or more; whether only the paper one is accepted true or false; the day it was used YYYY-MM-DD. Nothing else about a coupon is required or checked.
-    - It belongs to one mind: the owner's, unless Claude keeps it in its own.
+    - It belongs to one mind: the owner's, unless an agent keeps it in its own.
     - Where it happened or was recorded, and where it came from, are memories that exist and are not deleted.
     - When it happened is a moment, or a span that does not end before it starts.
     - A moment is given in ISO 8601: a day alone, or a day and a time with its offset. Words ("yesterday") and days that don't exist are refused.

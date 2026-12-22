@@ -25,7 +25,7 @@ final readonly class Remove
     /** @throws RuntimeException the store is down */
     public function __invoke(AliasToRemove $remove): ItemToRecord|InvalidValue|NotFound|MemoryIsDeleted
     {
-        $alias = $this->items->alias($remove->alias);
+        $alias = $this->items->alias($remove->by, $remove->alias);
         if (!$alias instanceof Alias) {
             return $alias;
         }

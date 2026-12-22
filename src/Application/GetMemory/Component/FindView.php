@@ -27,6 +27,8 @@ final readonly class FindView
             return $ref;
         }
 
-        return $this->views->view($ref) ?? new NotFound('memory', $which->memory);
+        $view = $which->reader->reaches($ref->mind) ? $this->views->view($ref, $which->reader->minds()) : null;
+
+        return $view ?? new NotFound('memory', $which->memory);
     }
 }

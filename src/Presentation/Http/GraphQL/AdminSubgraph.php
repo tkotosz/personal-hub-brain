@@ -103,11 +103,15 @@ final class AdminSubgraph
         return $this->subgraph ??= new Subgraph(
             sdl: file_get_contents(dirname(__DIR__, 4) . '/schema/admin.graphql'),
             resolvers: [
-                'Query.brainSearch' => fn (mixed $root, array $args): array => ($this->brainSearch)($args),
-                'Query.brainMemory' => fn (mixed $root, array $args): ?array => ($this->brainMemory)($args),
-                'Query.brainMemoryAt' => fn (mixed $root, array $args): ?array => ($this->brainMemoryAt)($args),
+                'Query.brainSearch' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->brainSearch)($args, self::client($context)),
+                'Query.brainMemory' => fn (mixed $root, array $args, mixed $context): ?array
+                    => ($this->brainMemory)($args, self::client($context)),
+                'Query.brainMemoryAt' => fn (mixed $root, array $args, mixed $context): ?array
+                    => ($this->brainMemoryAt)($args, self::client($context)),
                 'Query.brainMemories' => fn (mixed $root, array $args): array => ($this->brainMemories)($args),
-                'Query.brainActions' => fn (mixed $root, array $args): array => ($this->brainActions)($args),
+                'Query.brainActions' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->brainActions)($args, self::client($context)),
                 'Query.brainProposal' => fn (mixed $root, array $args): ?array => ($this->brainProposal)($args),
                 'Query.brainReviewPile' => fn (mixed $root, array $args): array => ($this->brainReviewPile)($args),
                 'Query.brainDryRunProposal' => fn (mixed $root, array $args): array
@@ -164,7 +168,8 @@ final class AdminSubgraph
                     => ($this->approveBrainGuidance)($args, self::client($context)),
                 'Mutation.removeBrainGuidance' => fn (mixed $root, array $args, mixed $context): array
                     => ($this->removeBrainGuidance)($args, self::client($context)),
-                'Query.brainCore' => fn (): array => ($this->brainCore)(),
+                'Query.brainCore' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->brainCore)($args, self::client($context)),
                 'Mutation.voteOnBrainMemories' => fn (mixed $root, array $args, mixed $context): array
                     => ($this->voteOnBrainMemories)($args, self::client($context)),
                 'Mutation.countBrainMemoryOpening' => fn (mixed $root, array $args, mixed $context): array

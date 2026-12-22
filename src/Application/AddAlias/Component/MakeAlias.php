@@ -26,7 +26,7 @@ final readonly class MakeAlias
 
     public function __invoke(AliasToAdd $add): ItemToRecord|InvalidValue|NotFound|MemoryIsDeleted|AliasTaken
     {
-        $memory = $this->memories->live($add->memory);
+        $memory = $this->memories->live($add->by, $add->memory);
         if (!$memory instanceof Memory) {
             return $memory;
         }
