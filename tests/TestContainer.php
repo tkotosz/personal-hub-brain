@@ -7,6 +7,7 @@ namespace App\Tests;
 use App\Application\GetMemory\ReadModel\MemoryViews;
 use App\Application\RecentActions\ReadModel\ActionHistory;
 use App\Application\SearchMemories\ReadModel\MemorySearch;
+use App\Domain\Guidance\GuidanceBook;
 use App\Domain\Intake\Atomically;
 use App\Domain\Intake\Candidates;
 use App\Domain\Intake\FilterRules;
@@ -18,6 +19,7 @@ use App\Infrastructure\Memory\InMemoryActionHistory;
 use App\Infrastructure\Memory\InMemoryAtomically;
 use App\Infrastructure\Memory\InMemoryCandidates;
 use App\Infrastructure\Memory\InMemoryFilterRules;
+use App\Infrastructure\Memory\InMemoryGuidanceBook;
 use App\Infrastructure\Memory\InMemoryMemorySearch;
 use App\Infrastructure\Memory\InMemoryMemoryStore;
 use App\Infrastructure\Memory\InMemoryMemoryVectors;
@@ -73,6 +75,7 @@ final class TestContainer
             Atomically::class => new InMemoryAtomically(),
             InMemoryFilterRules::class => $rules,
             FilterRules::class => $rules,
+            GuidanceBook::class => new InMemoryGuidanceBook($memories),
             // the time a scenario sets ("the time is ..."); the real time until it does
             SettableClock::class => $clock,
             ClockInterface::class => $clock,

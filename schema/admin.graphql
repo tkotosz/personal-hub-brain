@@ -733,6 +733,12 @@ type Query {
   brainReviewPile(service: String, first: Int, after: String): BrainProposalConnection!
   "What the intake would decide for this proposal now; nothing is written."
   brainDryRunProposal(input: ProposeBrainMemoryInput!): BrainDryRunPayload!
+  """
+  What guides Claude, and what waits for the owner's approval, the first asked for first: core
+  memories and skills, of one role or name (any case) when given. Only `inForce` is to be followed.
+  Those whose memory is deleted are left out.
+  """
+  brainGuidance(role: BrainGuidanceRole, name: String): [BrainGuidance!]!
 }
 
 type Mutation {
@@ -815,6 +821,92 @@ type Mutation {
   removeBrainFilterRule(input: RemoveBrainFilterRuleInput!): BrainFilterRulePayload!
   "Answers a held proposal with one of its choices; for a mail, may remember it as a filter rule."
   answerBrainProposal(input: AnswerBrainProposalInput!): BrainAnswerPayload!
+  """
+  Saves a core memory or a skill: a new memory in Claude's mind, or a change of one there is, as one
+  action to undo it by. It waits for the owner's approval; what was approved before stays in force.
+  """
+  saveBrainGuidance(input: SaveBrainGuidanceInput!): BrainGuidancePayload!
+  "Puts the text the owner read in force. Only from the admin app; undoing an action never does it."
+  approveBrainGuidance(input: ApproveBrainGuidanceInput!): BrainGuidanceApprovalPayload!
+  "Takes guidance out of force, or refuses one that waits; the memory stays. Only from the admin app."
+  removeBrainGuidance(input: RemoveBrainGuidanceInput!): BrainGuidanceRemovalPayload!
+}
+
+"How a memory guides Claude."
+enum BrainGuidanceRole {
+  "Read at the start of every conversation."
+  CORE
+  "Listed with when it is used; read when its work comes up."
+  SKILL
+}
+
+"A memory that guides Claude, or waits to."
+type BrainGuidance {
+  memoryId: ID!
+  role: BrainGuidanceRole!
+  "Whether the memory says something the owner has not approved."
+  waits: Boolean!
+  "What the memory says now, approved or not."
+  current: BrainGuidanceText!
+  "What the owner approved: the only text to follow; null before the first approval."
+  inForce: BrainGuidanceText
+  askedBy: BrainMaker!
+  askedAt: DateTime!
+  approvedAt: DateTime
+}
+
+type BrainGuidanceText {
+  "The memory's title."
+  name: String!
+  appliesWhen: String
+  why: String
+  "The memory's notes, oldest first."
+  text: String
+  "Names exactly this text; an approval gives it."
+  digest: String!
+}
+
+input SaveBrainGuidanceInput {
+  role: BrainGuidanceRole!
+  "The memory to change; left out, a new one is made. What is left out below stays as it is."
+  memoryId: ID
+  "At most 100 characters; needed for a new one. No two skills have the same."
+  name: String
+  "When it applies, at most 1,000 characters; a skill needs it."
+  appliesWhen: String
+  "Why, at most 1,000 characters."
+  why: String
+  "At most 2,000 characters for a core memory, 30,000 for a skill, which needs it."
+  text: String
+  "Where a new one came from (the owner said so)."
+  origin: String
+}
+
+type BrainGuidancePayload {
+  guidance: BrainGuidance
+  "The change recorded, to undo it by; null when the memory said the same already."
+  actionId: ID
+  userErrors: [UserError!]!
+}
+
+input ApproveBrainGuidanceInput {
+  memoryId: ID!
+  "The digest of the `current` text the owner read; refused when the memory says something else by now."
+  digest: String!
+}
+
+type BrainGuidanceApprovalPayload {
+  guidance: BrainGuidance
+  userErrors: [UserError!]!
+}
+
+input RemoveBrainGuidanceInput {
+  memoryId: ID!
+}
+
+type BrainGuidanceRemovalPayload {
+  memoryId: ID
+  userErrors: [UserError!]!
 }
 
 type BrainFilterRulePayload {

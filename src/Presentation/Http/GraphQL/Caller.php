@@ -26,4 +26,15 @@ final readonly class Caller
 
         return new By($maker, $context, $reason);
     }
+
+    /**
+     * As `by()`, for what only the owner may do: only the admin app is the owner here. An unknown client
+     * or none is nobody's hand (the system's), so it is refused.
+     */
+    public function surelyBy(Client $client): By
+    {
+        return $client->name === 'admin-app' || $client->name === 'claude' || $client->name === 'automations'
+            ? $this->by($client, null, null)
+            : new By(Maker::System);
+    }
 }

@@ -24,10 +24,14 @@ use function Safe\file_get_contents;
 /**
  * The tool file `mcp-tools/admin.graphql` (personal-hub contract/mcp-tools.md): named operations
  * only, one `@mcpTool` each with a `brain_` name and a description, each valid against the
- * service's own schema, and every query and mutation field of the schema used by a tool.
+ * service's own schema, and every query and mutation field of the schema used by a tool, except those only
+ * the owner may use.
  */
 final class McpToolsTest extends TestCase
 {
+    /** What is in force for Claude is the owner's to decide, in the admin app: never a tool. */
+    private const array ONLY_THE_OWNERS = ['approveBrainGuidance', 'removeBrainGuidance'];
+
     public function testTheFileParsesAndHoldsOnlyNamedOperations(): void
     {
         $document = self::document();
@@ -109,8 +113,13 @@ final class McpToolsTest extends TestCase
 
         self::assertSame(
             [],
-            array_values(array_diff($fields, array_keys($used))),
+            array_values(array_diff($fields, array_keys($used), self::ONLY_THE_OWNERS)),
             'These query or mutation fields have no tool in mcp-tools/admin.graphql.',
+        );
+        self::assertSame(
+            [],
+            array_values(array_intersect(self::ONLY_THE_OWNERS, array_keys($used))),
+            'These mutation fields must have no tool: only the owner uses them.',
         );
     }
 

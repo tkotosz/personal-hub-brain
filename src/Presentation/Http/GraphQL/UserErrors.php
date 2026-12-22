@@ -8,6 +8,8 @@ use App\Application\AddAlias\Error\AliasTaken;
 use App\Application\AnswerProposal\Error\CantRemember;
 use App\Application\AnswerProposal\Error\NoSuchChoice;
 use App\Application\AnswerProposal\Error\NotHeld;
+use App\Application\ApproveGuidance\Error\CoreIsFull;
+use App\Application\ApproveGuidance\Error\TextChanged;
 use App\Application\ChangeMemory\Error\FieldLocked;
 use App\Application\DeleteMemory\Error\AlreadyDeleted;
 use App\Application\LinkMemories\Error\AlreadyLinked;
@@ -21,10 +23,14 @@ use App\Application\ProposeMemory\Error\ProposalIdTaken;
 use App\Application\RemoveReference\Error\LeadingReference;
 use App\Application\RestoreMemory\Error\MergedAway;
 use App\Application\RestoreMemory\Error\NotDeleted;
+use App\Application\SaveGuidance\Error\HasAnotherRole;
+use App\Application\SaveGuidance\Error\SeveralNotes;
 use App\Application\Shared\Error\MemoryIsDeleted;
 use App\Application\Shared\Error\NotFound;
+use App\Application\Shared\Error\OnlyTheOwner;
 use App\Application\Shared\Error\ReferenceTaken;
 use App\Application\Shared\Error\RuleExists;
+use App\Application\Shared\Error\SkillNameTaken;
 use App\Application\UndoAction\Error\AlreadyUndone;
 use App\Application\UndoAction\Error\UndoBlocked;
 use App\Application\UnmergeMemories\Error\MergeTakenBack;
@@ -58,7 +64,8 @@ final class UserErrors
         InvalidValue|NotFound|MemoryIsDeleted|AliasTaken|ReferenceTaken|LeadingReference|LinkToItself
         |AlreadyLinked|FieldLocked|AlreadyDeleted|NotDeleted|MergedAway|AlreadyUndone|UndoBlocked
         |SameMemory|DifferentKinds|DifferentMinds|BothLed|KeepTheLed|NotAMerge|MergeTakenBack
-        |ProposalIdTaken|RuleExists|NotHeld|NoSuchChoice|CantRemember|ChangedMeanwhile $error,
+        |ProposalIdTaken|RuleExists|NotHeld|NoSuchChoice|CantRemember|ChangedMeanwhile
+        |OnlyTheOwner|HasAnotherRole|SeveralNotes|SkillNameTaken|TextChanged|CoreIsFull $error,
     ): array {
         return [match (true) {
             $error instanceof InvalidValue => [
@@ -208,6 +215,39 @@ final class UserErrors
                 'path' => ['input', 'remember'],
                 'code' => 'CANT_REMEMBER',
                 'message' => "The answer can't be remembered: {$error->reason}.",
+            ],
+            $error instanceof OnlyTheOwner => [
+                'path' => null,
+                'code' => 'ONLY_THE_OWNER',
+                'message' => 'Only the owner decides what is in force, in the admin app.',
+            ],
+            $error instanceof HasAnotherRole => [
+                'path' => ['input', 'role'],
+                'code' => 'HAS_ANOTHER_ROLE',
+                'message' => "The memory {$error->guidance->memory->asString()} is saved as"
+                    . " {$error->guidance->role->value} guidance already: the owner removes it there first.",
+            ],
+            $error instanceof SeveralNotes => [
+                'path' => ['input', 'text'],
+                'code' => 'SEVERAL_NOTES',
+                'message' => "The memory {$error->memory->asString()} has {$error->notes} notes, which are its text"
+                    . ' together: change them one by one.',
+            ],
+            $error instanceof SkillNameTaken => [
+                'path' => null,
+                'code' => 'SKILL_NAME_TAKEN',
+                'message' => "Another skill is called \"{$error->name}\": {$error->existing->asString()}.",
+            ],
+            $error instanceof TextChanged => [
+                'path' => ['input', 'digest'],
+                'code' => 'TEXT_CHANGED',
+                'message' => "The memory {$error->memory->asString()} says something else by now: read it again.",
+            ],
+            $error instanceof CoreIsFull => [
+                'path' => null,
+                'code' => 'CORE_IS_FULL',
+                'message' => "The core memories would be {$error->length} characters together, at most"
+                    . " {$error->longest} are allowed: shorten or remove some first.",
             ],
             $error instanceof ChangedMeanwhile => [
                 'path' => null,

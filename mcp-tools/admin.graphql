@@ -441,3 +441,31 @@ mutation BrainRemoveFilterRule($id: ID!)
     userErrors { path code message }
   }
 }
+
+query BrainGuidance($role: BrainGuidanceRole, $name: String)
+@mcpTool(name: "brain_guidance", description: "Lists the guidance for Claude: core memories (role CORE, read at the start of every conversation) and skills (role SKILL, read when their work comes up), of one role or name when given. Follow only inForce, the text the owner approved; current is what the memory says now, and when waits is true the owner has not approved it.") {
+  brainGuidance(role: $role, name: $name) {
+    memoryId role waits askedBy askedAt approvedAt
+    inForce { name appliesWhen why text }
+    current { name appliesWhen why text }
+  }
+}
+
+mutation BrainSaveGuidance(
+  $role: BrainGuidanceRole!
+  $memoryId: ID
+  $name: String
+  $appliesWhen: String
+  $why: String
+  $text: String
+  $origin: String
+)
+@mcpTool(name: "brain_save_guidance", description: "Saves a core memory or a skill, as one action to undo it by (brain_undo_action): a new memory in Claude's mind (name needed), or a change of the one memoryId names, where what is left out stays. A skill needs appliesWhen and text. It waits for the owner's approval in the admin app; what was approved before stays in force until then. At most 2,000 characters of text for a core memory, 30,000 for a skill.") {
+  saveBrainGuidance(input: {
+    role: $role, memoryId: $memoryId, name: $name, appliesWhen: $appliesWhen, why: $why, text: $text, origin: $origin
+  }) {
+    guidance { memoryId role waits current { name appliesWhen why text } inForce { name } }
+    actionId
+    userErrors { path code message }
+  }
+}
