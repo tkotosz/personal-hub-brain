@@ -134,8 +134,8 @@ final class UserErrors
             $error instanceof UndoBlocked => [
                 'path' => null,
                 'code' => 'UNDO_BLOCKED',
-                'message' => 'Later actions changed what it changed, or point at a memory it made; undo them first,'
-                    . ' newest first: ' . implode(', ', array_map(
+                'message' => 'Later actions changed what it changed, point at a memory it made, or added again what it'
+                    . ' removed; undo them first, newest first: ' . implode(', ', array_map(
                         static fn (Action $action): string => "{$action->id->asString()} ({$action->reason})",
                         $error->by,
                     )) . '.',

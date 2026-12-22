@@ -7,6 +7,7 @@ Feature: Undo an action
     - An undo takes back everything the action changed, or nothing.
     - It is refused when a later action changed the same things; an action and the undo that took it back don't count. The refusal names the actions in the way.
     - It is refused when it would remove a memory that later things point at (a note, a link).
+    - It is refused when what it would put back was added again since: a filter rule, a reference, an alias, a link.
     - An undo is an action of its own: undoing it brings the action back. An action is undone once.
     - An action brought back that way can be undone again: that undoes the newest undo in its chain.
 
@@ -77,3 +78,60 @@ Feature: Undo an action
   Scenario: An action that doesn't exist can't be undone
     When the owner undoes an action that doesn't exist
     Then it is refused: there is no such action
+
+  Scenario: A removed filter rule doesn't come back beside an equal one added since
+    Given the owner has the rule "Bank letters" to keep mail from "@bank.example.com"
+    And the owner removes the filter rule "keep mail from @bank.example.com"
+    And the owner adds the rule "Only adverts" to forget mail from "@bank.example.com"
+    When the owner undoes the action: remove the filter rule: keep mail from @bank.example.com
+    Then it is refused, blocked by:
+      | action                                                  |
+      | add the filter rule: forget mail from @bank.example.com |
+    And the filter rules are: forget mail from @bank.example.com
+
+  Scenario: A removed filter rule comes back once the equal one added since is undone
+    Given the owner has the rule "Bank letters" to keep mail from "@bank.example.com"
+    And the owner removes the filter rule "keep mail from @bank.example.com"
+    And the owner adds the rule "Only adverts" to forget mail from "@bank.example.com"
+    And the owner undid the action: add the filter rule: forget mail from @bank.example.com
+    When the owner undoes the action: remove the filter rule: keep mail from @bank.example.com
+    Then the filter rules are: keep mail from @bank.example.com
+
+  Scenario: A removed alias doesn't come back beside the same name added since
+    Given "Water meter" is also known as "The meter"
+    And the owner removes the alias "The meter"
+    And "Water meter" is also known as "the METER"
+    When the owner undoes the action: remove the alias "The meter" from "Water meter"
+    Then it is refused, blocked by:
+      | action                                     |
+      | add the alias "the METER" to "Water meter" |
+
+  Scenario: A removed reference doesn't come back while another memory holds it
+    Given "Water meter" has the reference "hub://files/photo-1"
+    And the owner removes the reference "hub://files/photo-1"
+    And the owner has a note called "Gas meter"
+    And "Gas meter" has the reference "hub://files/photo-1"
+    When the owner undoes the action: remove the reference hub://files/photo-1 from "Water meter"
+    Then it is refused, blocked by:
+      | action                                               |
+      | add the reference hub://files/photo-1 to "Gas meter" |
+
+  Scenario: A removed link doesn't come back beside the same link made since
+    Given the owner has a topic called "The house"
+    And "Water meter" has been linked about to "The house"
+    And the owner removes the about link from "Water meter" to "The house"
+    And "Water meter" has been linked about to "The house"
+    When the owner undoes the action: unlink "Water meter" about "The house"
+    Then it is refused, blocked by:
+      | action                               |
+      | link "Water meter" about "The house" |
+
+  Scenario: A removed mutual link doesn't come back beside the same link made since the other way round
+    Given the owner has a note called "Gas meter"
+    And "Water meter" has been linked related to "Gas meter"
+    And the owner removes the related link from "Water meter" to "Gas meter"
+    And "Gas meter" has been linked related to "Water meter"
+    When the owner undoes the action: unlink "Water meter" related "Gas meter"
+    Then it is refused, blocked by:
+      | action                                 |
+      | link "Gas meter" related "Water meter" |

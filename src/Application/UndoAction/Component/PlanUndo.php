@@ -20,15 +20,16 @@ use RuntimeException;
 
 /**
  * What undoing an action takes: its changes reversed, newest first. Refused as a whole when a
- * later action changed the same rows (an action and the undo that took it back cancel out), or
- * when the undo would remove a memory that later rows point at (a note, a link made since).
+ * later action changed the same rows (an action and the undo that took it back cancel out), when the
+ * undo would remove a memory that later rows point at (a note, a link made since), or when what it
+ * would put back was added again since (a filter rule, a reference, an alias, a link).
  *
  * An action is undone once. When its undo was undone in turn, the action is back: undoing it
  * again undoes the newest undo of that chain, which takes it back the same way.
  */
 final readonly class PlanUndo
 {
-    public function __construct(private MemoryStore $store)
+    public function __construct(private MemoryStore $store, private PlaceTaken $taken)
     {
     }
 
@@ -65,6 +66,13 @@ final readonly class PlanUndo
         $rows = array_map(static fn (RowChange $change): RowKey => $change->key, $changes);
         $blockers = self::uncancelled($this->store->laterActionsChanging($id, $rows));
         foreach ($changes as $change) {
+            $inTheWay = array_values(array_filter(
+                $this->taken->by($change),
+                static fn (RowKey $row): bool => !self::among($row, $rows),
+            ));
+            if ($inTheWay !== []) {
+                $blockers = [...$blockers, ...self::uncancelled($this->store->laterActionsChanging($id, $inTheWay))];
+            }
             if (!$change->removesAMemory()) {
                 continue;
             }

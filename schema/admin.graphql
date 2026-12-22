@@ -750,8 +750,8 @@ type Mutation {
   restoreBrainMemory(input: RestoreBrainMemoryInput!): BrainMemoryPayload!
   """
   Takes an action back as a whole, or not at all: refused when later actions changed the same
-  rows (undo those first, newest first) or when it would remove a memory later rows point at. The
-  undo is an action of its own: undoing it brings the action back.
+  rows or added again what it removed (undo those first, newest first), or when it would remove a
+  memory later rows point at. The undo is an action of its own: undoing it brings the action back.
   """
   undoBrainAction(input: UndoBrainActionInput!): BrainUndoPayload!
   "Adds a note to a memory: one action of whoever asks, to undo it by. The payload gives the memory."
