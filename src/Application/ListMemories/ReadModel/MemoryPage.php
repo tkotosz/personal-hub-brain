@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace App\Application\ListMemories\ReadModel;
 
-use App\Domain\Memory\Memory;
-
-/** A page of memories, the latest first, whether more follow it, and how many the filters match in all. */
+/** A page of memories in the order asked, whether more follow it, and how many the filters match in all. */
 final readonly class MemoryPage
 {
-    /** @param list<Memory> $memories */
+    /** @param list<ListedMemory> $memories */
     public function __construct(public array $memories, public bool $hasNextPage, public int $total)
     {
     }

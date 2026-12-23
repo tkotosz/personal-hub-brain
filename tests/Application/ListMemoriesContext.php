@@ -8,11 +8,11 @@ use App\Application\CreateMemory\CreateMemory;
 use App\Application\CreateMemory\Data\NewMemory;
 use App\Application\ListMemories\Data\MemoriesToList;
 use App\Application\ListMemories\ListMemories;
+use App\Application\ListMemories\ReadModel\ListedMemory;
 use App\Application\ListMemories\ReadModel\MemoryPage;
 use App\Application\Shared\Data\By;
 use App\Application\Shared\Data\Recorded;
 use App\Domain\Memory\Maker;
-use App\Domain\Memory\Memory;
 use Behat\Behat\Context\Context;
 use Behat\Step\Given;
 use Behat\Step\Then;
@@ -20,7 +20,7 @@ use Behat\Step\When;
 use Turnout\Pipelines;
 use Webmozart\Assert\Assert;
 
-/** The steps of ListMemories (features/list_memories.feature). */
+/** The steps of ListMemories (features/list_memories.feature, and what each agent lists: agents_minds.feature). */
 final class ListMemoriesContext implements Context
 {
     public function __construct(
@@ -67,11 +67,39 @@ final class ListMemoriesContext implements Context
         $this->list('coupon', after: 'not a memory');
     }
 
+    #[When('/^the owner lists all memories(?: by (\w+))?$/')]
+    public function theOwnerListsAll(string $order = 'latest'): void
+    {
+        $this->list(null, order: $order);
+    }
+
+    #[When('/^(the owner|Claude|ChatGPT) lists (the owner|\w+)\'s memories$/')]
+    public function listsTheMemoriesOf(string $who, string $whose): void
+    {
+        $this->list(
+            null,
+            reader: VotesContext::maker($who),
+            mind: $whose === 'the owner' ? 'owner' : strtolower($whose),
+        );
+    }
+
+    #[Then('/^"([^"]+)" is listed with the score (-?\d+\.\d+)$/')]
+    public function isListedWithTheScore(string $title, string $score): void
+    {
+        Assert::same(number_format($this->listed($title)->score, 2), $score);
+    }
+
+    #[Then('/^"([^"]+)" is listed with (\d+) links$/')]
+    public function isListedWithLinks(string $title, int $links): void
+    {
+        Assert::same($this->listed($title)->links, $links);
+    }
+
     #[Then('/^the memories listed are ("[^"]+"(?:, "[^"]+")*)$/')]
     public function theMemoriesListedAre(string $titles): void
     {
         Assert::same(implode(', ', array_map(
-            static fn (Memory $memory): string => "\"{$memory->title}\"",
+            static fn (ListedMemory $listed): string => "\"{$listed->memory->title}\"",
             $this->page()->memories,
         )), $titles);
     }
@@ -101,15 +129,18 @@ final class ListMemoriesContext implements Context
     }
 
     private function list(
-        string $kind,
+        ?string $kind,
         ?string $from = null,
         ?string $to = null,
         ?int $first = null,
         ?string $after = null,
+        string $order = 'latest',
+        Maker $reader = Maker::Owner,
+        string $mind = 'owner',
     ): void {
         ($this->run)(fn (): mixed => $this->pipelines->run(
             ListMemories::class,
-            new MemoriesToList($kind, $from, $to, $first, $after),
+            new MemoriesToList($reader, $mind, $kind, $from, $to, $order, $first, $after),
         ));
     }
 
@@ -126,6 +157,17 @@ final class ListMemoriesContext implements Context
         ));
         Assert::isInstanceOf($made, Recorded::class, 'Setting up failed: ' . print_r($made, true));
         $this->named->name($title, $made->ref);
+    }
+
+    private function listed(string $title): ListedMemory
+    {
+        $listed = array_find(
+            $this->page()->memories,
+            static fn (ListedMemory $listed): bool => $listed->memory->title === $title,
+        );
+        Assert::isInstanceOf($listed, ListedMemory::class, "\"{$title}\" is not listed");
+
+        return $listed;
     }
 
     private function page(): MemoryPage

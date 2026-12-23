@@ -8,6 +8,7 @@ use App\Application\GetMemory\Data\WhichMemory;
 use App\Application\GetMemory\GetMemory;
 use App\Application\GetMemory\ReadModel\LinkedMemory;
 use App\Application\GetMemory\ReadModel\MemoryView;
+use App\Application\ListMemories\ReadModel\ListedMemory;
 use App\Domain\Memory\Alias;
 use App\Domain\Memory\Maker;
 use App\Domain\Memory\Memory;
@@ -100,8 +101,10 @@ final readonly class Shapes
     }
 
     /** @return array<string, mixed> a BrainListedMemory */
-    public static function listed(Memory $memory): array
+    public static function listed(ListedMemory $listed): array
     {
+        $memory = $listed->memory;
+
         return [
             'id' => $memory->ref->asString(),
             'kind' => self::enum($memory->kind->value),
@@ -109,6 +112,8 @@ final readonly class Shapes
             'happenedFrom' => self::optionalTime($memory->happenedAt?->from),
             'happenedTo' => self::optionalTime($memory->happenedAt?->to),
             'properties' => self::object($memory->properties),
+            'score' => CoreShapes::points($listed->score),
+            'linkCount' => $listed->links,
         ];
     }
 
