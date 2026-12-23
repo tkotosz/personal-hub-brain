@@ -11,7 +11,7 @@ use App\Domain\Memory\InvalidValue;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The owner's memories of a kind, by when they happened, without searching for words: a page, the latest first. */
+/** A mind's memories without searching for words, by when they happened or by their score: a page at a time. */
 final readonly class ListMemories
 {
     /** @return Pipeline<MemoriesToList, MemoryPage, InvalidValue|BrokenPipe> */

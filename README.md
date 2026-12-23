@@ -88,9 +88,11 @@ Reading:
   the result says `meaningSkipped` and holds what words found. The owner's mind unless `mind` says
   otherwise (`ALL`: every mind the caller reaches); deleted ones only when asked; narrowed to a kind and to a time. Best first, 1 to 50 at
   a time.
-- `brainMemories(kind, happenedFrom, happenedTo, first, after)`: the owner's memories of a kind,
-  without searching for words: the one that started latest first, those without a time last, never a
-  deleted one, a page at a time. Narrowed to a time, those whose own time meets it: `happenedFrom`
+- `brainMemories(mind, kind, happenedFrom, happenedTo, order, first, after)`: a mind's memories
+  (the owner's unless named), of a kind or of all, without searching for words, never a deleted one,
+  a page at a time, each with its score and its number of links. The one that started latest comes
+  first, those without a time last; with `order: SCORE` the highest score, then the newest (when it
+  happened, or else was recorded). Narrowed to a time, those whose own time meets it: `happenedFrom`
   now gives the ones not over yet.
 - `brainActions(first, after)`: the change log, newest first, a page at a time.
 

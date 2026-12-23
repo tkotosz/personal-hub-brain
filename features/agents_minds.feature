@@ -84,6 +84,21 @@ Feature: Each agent its own mind
     When Claude searches ChatGPT's mind for "is at"
     Then it is refused because mind is another agent's own
 
+  Scenario: Another agent's mind can't be listed
+    When Claude lists ChatGPT's memories
+    Then it is refused because mind is another agent's own
+    When Claude lists Claude's memories
+    Then the memories listed are "Tea is at four"
+
+  Scenario: Links to another agent's memories are not counted
+    Given "The bike" has been linked related to "Tea is at four"
+    When Claude lists the owner's memories
+    Then "The bike" is listed with 1 links
+    When ChatGPT lists the owner's memories
+    Then "The bike" is listed with 2 links
+    When the owner lists the owner's memories
+    Then "The bike" is listed with 3 links
+
   Scenario: What is linked to another agent's memory is read without it
     Given "The bike" has been linked related to "Tea is at four"
     When Claude reads the memory "The bike"

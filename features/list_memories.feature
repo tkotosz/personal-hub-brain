@@ -1,11 +1,13 @@
 Feature: List memories
   In order to see the memories of a kind without knowing what to search for (the coupons still valid)
-  As the owner or Claude
-  I want to list the owner's memories of a kind by when they happened
+  As the owner or an agent of theirs
+  I want to list a mind's memories by when they happened, or those that matter most first
 
   Rules:
-    - Only the owner's memories of that kind are listed, never a deleted one.
+    - One mind's memories are listed, the owner's unless another is named, never a deleted one: of one kind, or of every kind.
     - The one that started latest comes first; those without a time come last, the latest recorded first.
+    - By score, the highest comes first; alike, or without votes, the newest: when it started, or without a time when it was recorded. One voted down comes last.
+    - Each is listed with its score and with how many links it has, both ways, to memories that are not deleted.
     - Narrowed to a span, either end open, the list holds the memories whose own time meets it; one without a time meets none.
     - A page at a time: 20 unless asked, at most 100. The next page goes on after the last memory of the one before, even when that one has been deleted since.
 
@@ -54,6 +56,36 @@ Feature: List memories
     Then the memories listed are "Coffee", "No date on it"
     And there are no more memories after them
 
+  Scenario: The memories of every kind
+    When the owner lists all memories
+    Then 5 memories match in all
+
+  Scenario: The highest score first, then the newest, one voted down last
+    Given the owner has voted "Coffee" up
+    And the owner has voted "Cheese" down
+    And Claude has voted "Not a coupon" up
+    When the owner lists all memories by score
+    Then the memories listed are "Coffee", "Not a coupon", "No date on it", "Bread", "Cheese"
+    And "Coffee" is listed with the score 3.00
+    And "Bread" is listed with the score 0.00
+    And "Cheese" is listed with the score -3.00
+
+  Scenario: Another mind's memories
+    Given Claude has a note called "Tea is at four"
+    When the owner lists Claude's memories
+    Then the memories listed are "Tea is at four"
+    When the owner lists ChatGPT's memories
+    Then 0 memories are listed
+
+  Scenario: Links are counted both ways, those to a deleted memory not
+    Given "Coffee" has been linked related to "Bread"
+    And "Cheese" has been linked related to "Coffee"
+    And "Coffee" has been linked related to "No date on it"
+    And "No date on it" has been deleted
+    When the owner lists the coupons
+    Then "Coffee" is listed with 2 links
+    And "Bread" is listed with 1 links
+
   Scenario: The next page goes on after a memory deleted since
     Given "Bread" has been deleted
     When the owner lists the first 2 coupons after "Bread"
@@ -68,6 +100,10 @@ Feature: List memories
     And there are more memories after them
 
   Scenario: What can't be listed is refused
+    When the owner lists Santa's memories
+    Then it is refused because mind "santa" is not owner, claude, chatgpt or gemini
+    When the owner lists all memories by color
+    Then it is refused because order "color" is not latest or score
     When the owner lists the recipes
     Then it is refused because kind "recipe" is not a kind
     When the owner lists the coupons from "yesterday"

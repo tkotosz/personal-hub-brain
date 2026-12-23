@@ -246,6 +246,18 @@ type BrainListedMemory {
   happenedFrom: DateTime
   happenedTo: DateTime
   properties: JSON!
+  "What its votes count together now, as in the core; 0 without votes, below it when voted down."
+  score: Float!
+  "Its links, both ways, to memories that are not deleted."
+  linkCount: Int!
+}
+
+"What a list of memories starts with."
+enum BrainMemoryOrder {
+  "The one that started latest; those without a time last, the latest recorded first."
+  LATEST
+  "The highest score; alike, or without votes, the newest: when it started, or else was recorded."
+  SCORE
 }
 
 type BrainActionConnection {
@@ -768,15 +780,18 @@ type Query {
   """
   brainMemoryAt(address: String!): BrainMemory
   """
-  The owner's memories of a kind, without searching for words: the one that started latest first,
-  those without a time last, never a deleted one. `happenedFrom` and `happenedTo` (either end open)
-  keep the memories whose time meets that span: `happenedFrom` now gives those not over yet. `first`
-  20 when left out, at most 100; `after` is the previous page's `endCursor`.
+  A mind's memories (the owner's when left out; another agent's is refused), without searching for
+  words, never a deleted one: of one `kind`, or of every kind; the one that started latest first
+  unless `order` says otherwise. `happenedFrom` and `happenedTo` (either end open) keep the memories
+  whose time meets that span: `happenedFrom` now gives those not over yet. `first` 20 when left out,
+  at most 100; `after` is the previous page's `endCursor`.
   """
   brainMemories(
-    kind: BrainKind!
+    mind: BrainMind
+    kind: BrainKind
     happenedFrom: DateTime
     happenedTo: DateTime
+    order: BrainMemoryOrder
     first: Int
     after: String
   ): BrainMemoryConnection!

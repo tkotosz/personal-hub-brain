@@ -109,7 +109,8 @@ final class AdminSubgraph
                     => ($this->brainMemory)($args, self::client($context)),
                 'Query.brainMemoryAt' => fn (mixed $root, array $args, mixed $context): ?array
                     => ($this->brainMemoryAt)($args, self::client($context)),
-                'Query.brainMemories' => fn (mixed $root, array $args): array => ($this->brainMemories)($args),
+                'Query.brainMemories' => fn (mixed $root, array $args, mixed $context): array
+                    => ($this->brainMemories)($args, self::client($context)),
                 'Query.brainActions' => fn (mixed $root, array $args, mixed $context): array
                     => ($this->brainActions)($args, self::client($context)),
                 'Query.brainProposal' => fn (mixed $root, array $args): ?array => ($this->brainProposal)($args),

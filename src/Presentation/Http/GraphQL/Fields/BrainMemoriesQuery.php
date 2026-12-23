@@ -9,6 +9,8 @@ use App\Application\ListMemories\ListMemories;
 use App\Application\ListMemories\ReadModel\MemoryPage;
 use App\Domain\Memory\InvalidValue;
 use App\Presentation\Http\GraphQL\Arguments;
+use App\Presentation\Http\GraphQL\Caller;
+use App\Presentation\Http\GraphQL\Client;
 use App\Presentation\Http\GraphQL\Shapes;
 use App\Presentation\Http\GraphQL\UserErrors;
 use GraphQL\Error\UserError;
@@ -17,10 +19,10 @@ use RuntimeException;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipelines;
 
-/** `Query.brainMemories(kind, …)`: ListMemories; the owner's memories of a kind, the latest first, a page at a time. */
+/** `Query.brainMemories`: ListMemories; a mind's memories, the latest or the highest score first, a page at a time. */
 final readonly class BrainMemoriesQuery
 {
-    public function __construct(private Pipelines $pipelines)
+    public function __construct(private Pipelines $pipelines, private Caller $caller)
     {
     }
 
@@ -28,14 +30,17 @@ final readonly class BrainMemoriesQuery
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
-    public function __invoke(array $args): array
+    public function __invoke(array $args, Client $client): array
     {
         $first = $args['first'] ?? null;
         $cursor = Arguments::string($args, 'after');
         $page = $this->pipelines->run(ListMemories::class, new MemoriesToList(
-            Arguments::enum($args, 'kind') ?? '',
+            $this->caller->maker($client),
+            Arguments::enum($args, 'mind') ?? 'owner',
+            Arguments::enum($args, 'kind'),
             Arguments::string($args, 'happenedFrom'),
             Arguments::string($args, 'happenedTo'),
+            Arguments::enum($args, 'order') ?? 'latest',
             is_int($first) ? $first : null,
             // a cursor that is not one of ours names no memory: the use case refuses it
             $cursor === null ? null : Connection::decodeCursor($cursor) ?? '',
@@ -61,7 +66,7 @@ final readonly class BrainMemoriesQuery
             'nodes' => array_map(Shapes::listed(...), $page->memories),
             'pageInfo' => [
                 'hasNextPage' => $page->hasNextPage,
-                'endCursor' => $last === null ? null : Connection::encodeCursor($last->ref->id->asString()),
+                'endCursor' => $last === null ? null : Connection::encodeCursor($last->memory->ref->id->asString()),
             ],
             'totalCount' => $page->total,
         ];
