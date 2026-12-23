@@ -260,6 +260,7 @@ final readonly class PostgresMemoryStore implements MemoryStore
                     $memory,
                     $this->notesOf($memory->ref),
                     $this->aliasesOf($memory->ref),
+                    $this->referencesOf($memory->ref),
                 ));
                 $after = $memory->ref->id->asString();
                 ++$count;

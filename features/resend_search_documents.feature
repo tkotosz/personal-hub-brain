@@ -25,13 +25,14 @@ Feature: Send the search documents again
       | brain.searchReindex.completed  | reindex-1              |
     And the reindex is completed with 2 documents
     And the search document of "Water meter" is:
-      | field    | value                         |
-      | type     | memory                        |
-      | id       | {Water meter}                 |
-      | title    | Water meter                   |
-      | text     | 123.45 m³                     |
-      | link     | /brain/memories/{Water meter} |
-      | keywords | ["note"]                      |
+      | field     | value                         |
+      | type      | memory                        |
+      | id        | {Water meter}                 |
+      | title     | Water meter                   |
+      | text      | 123.45 m³                     |
+      | link      | /brain/memories/{Water meter} |
+      | keywords  | ["note"]                      |
+      | described | true                          |
 
   Scenario: Every service is asked
     When the search service asks every service to send its documents again

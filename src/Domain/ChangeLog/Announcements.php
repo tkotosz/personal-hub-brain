@@ -11,6 +11,7 @@ use App\Domain\Memory\Memory;
 use App\Domain\Memory\MemoryRef;
 use App\Domain\Memory\Mind;
 use App\Domain\Memory\Note;
+use App\Domain\Memory\Reference;
 use App\Domain\Memory\SearchDocument;
 use LogicException;
 
@@ -70,7 +71,7 @@ final class Announcements
             if ($state->ref->mind === Mind::Owner) {
                 $announcements[] = $state->memory === null || $state->memory->isDeleted()
                     ? self::searchDocumentDeleted($state->ref)
-                    : self::searchDocumentUpdated($state->memory, $state->notes, $state->aliases);
+                    : self::searchDocumentUpdated($state->memory, $state->notes, $state->aliases, $state->references);
             }
         }
 
@@ -80,10 +81,15 @@ final class Announcements
     /**
      * @param list<Note> $notes oldest first
      * @param list<Alias> $aliases
+     * @param list<Reference> $references
      */
-    public static function searchDocumentUpdated(Memory $memory, array $notes, array $aliases): Announcement
-    {
-        $document = SearchDocument::of($memory, $notes, $aliases);
+    public static function searchDocumentUpdated(
+        Memory $memory,
+        array $notes,
+        array $aliases,
+        array $references,
+    ): Announcement {
+        $document = SearchDocument::of($memory, $notes, $aliases, $references);
 
         return new Announcement('brain.searchDocument.updated', $document->id, $document->data);
     }
