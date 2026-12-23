@@ -119,6 +119,7 @@ final class AnnouncementsTest extends TestCase
                 'link' => "/brain/memories/{$id}",
                 'date' => '2026-06-01T08:00:00.000Z',
                 'keywords' => ['topic', 'the loop'],
+                'described' => true,
             ]],
         ], $announced());
     }

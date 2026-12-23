@@ -259,6 +259,7 @@ final class InMemoryMemoryStore implements MemoryStore
                     $memory,
                     $this->notesOf($memory->ref),
                     $this->aliasesOf($memory->ref),
+                    $this->referencesOf($memory->ref),
                 );
                 ++$count;
             }

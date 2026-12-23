@@ -7,7 +7,9 @@ Feature: Announce what changed
     - After every recorded action the brain announces, for each memory the action touched (a memory itself, its notes, references, aliases, or either end of a link), one lifecycle event, in either mind: created, changed, deleted, restored, or merged (with the memory it went into).
     - A lifecycle event says the memory, its mind and kind, the action and who made it, so whoever made a change can skip its own.
     - The owner's memories, and only those, are also sent to search: the whole document again after every change, or that the memory is no longer to be found when it is deleted or gone. Claude's mind is never sent to search.
-    - A search document holds the title, the notes' text (oldest first), the kind and the aliases as keywords, when it happened, and where to open it. Nothing else: no evidence, no properties, no references.
+    - A search document holds the title, the notes' text (oldest first), the kind and the aliases as keywords, when it happened, and where to open it. Nothing else of the memory: no evidence, no properties, no web addresses, no attached files.
+    - It says when the words describe something, so search finds the memory by meaning too: every kind but activities and places, which are a name and numbers.
+    - It names the hub record the memory is about (the one it refers to), so search shows the record once, not the record and its memory.
     - A merge or an undo touches both memories, so both are announced.
 
   Background:
@@ -47,13 +49,14 @@ Feature: Announce what changed
       | brain.memory.changed         | Water meter |
       | brain.searchDocument.updated | Water meter |
     And the search document of "Water meter" is:
-      | field    | value                           |
-      | type     | memory                          |
-      | id       | {Water meter}                   |
-      | title    | Water meter                     |
-      | text     | 123.45 m³                       |
-      | link     | /brain/memories/{Water meter}   |
-      | keywords | ["note"]                        |
+      | field     | value                         |
+      | type      | memory                        |
+      | id        | {Water meter}                 |
+      | title     | Water meter                   |
+      | text      | 123.45 m³                     |
+      | link      | /brain/memories/{Water meter} |
+      | keywords  | ["note"]                      |
+      | described | true                          |
 
   Scenario: Who made a change is told
     When Claude adds the note "Reading looks high" to "Water meter"
@@ -103,13 +106,14 @@ Feature: Announce what changed
       | actionId | {the action} |
       | intoId   | {Water meter}                        |
     And the search document of "Water meter" is:
-      | field    | value                         |
-      | type     | memory                        |
-      | id       | {Water meter}                 |
-      | title    | Water meter                   |
-      | text     | 123.45 m³                     |
-      | link     | /brain/memories/{Water meter} |
-      | keywords | ["note"]                      |
+      | field     | value                         |
+      | type      | memory                        |
+      | id        | {Water meter}                 |
+      | title     | Water meter                   |
+      | text      | 123.45 m³                     |
+      | link      | /brain/memories/{Water meter} |
+      | keywords  | ["note"]                      |
+      | described | true                          |
 
   Scenario: A merge taken back announces both memories again
     Given the owner has a note called "Vízóra"
@@ -167,24 +171,40 @@ Feature: Announce what changed
     And "Balaton" has the reference "https://example.com/balaton"
     When the owner adds the note "Take the ferry" to "Balaton"
     Then the search document of "Balaton" is:
-      | field    | value                                              |
-      | type     | memory                                             |
-      | id       | {Balaton}                                          |
-      | title    | Balaton                                            |
-      | text     | Lake in Hungary\n\nBest in June\n\nTake the ferry |
-      | link     | /brain/memories/{Balaton}                          |
-      | keywords | ["topic", "the big lake"]                          |
+      | field     | value                                             |
+      | type      | memory                                            |
+      | id        | {Balaton}                                         |
+      | title     | Balaton                                           |
+      | text      | Lake in Hungary\n\nBest in June\n\nTake the ferry |
+      | link      | /brain/memories/{Balaton}                         |
+      | keywords  | ["topic", "the big lake"]                         |
+      | described | true                                              |
 
   Scenario: A search document says when the memory happened, in UTC
     When the owner makes a note called "Meter reading" that happened from "2026-06-01T10:00:00+02:00" to "2026-06-01T10:30:00+02:00"
     Then the search document of "Meter reading" is:
-      | field    | value                           |
-      | type     | memory                          |
-      | id       | {Meter reading}                 |
-      | title    | Meter reading                   |
-      | link     | /brain/memories/{Meter reading} |
-      | date     | 2026-06-01T08:00:00.000Z        |
-      | keywords | ["note"]                        |
+      | field     | value                           |
+      | type      | memory                          |
+      | id        | {Meter reading}                 |
+      | title     | Meter reading                   |
+      | link      | /brain/memories/{Meter reading} |
+      | date      | 2026-06-01T08:00:00.000Z        |
+      | keywords  | ["note"]                        |
+      | described | true                            |
+
+  Scenario: The search document of an activity's memory names the activity, and is found by its words only
+    Given the owner has a "ride" activity called "Morning loop"
+    And "Morning loop" has the reference "hub://activities/ride-1"
+    When the owner adds the note "Windy" to "Morning loop"
+    Then the search document of "Morning loop" is:
+      | field    | value                                  |
+      | type     | memory                                 |
+      | id       | {Morning loop}                         |
+      | title    | Morning loop                           |
+      | text     | Windy                                  |
+      | link     | /brain/memories/{Morning loop}         |
+      | keywords | ["activity"]                           |
+      | about    | {"service":"activities","id":"ride-1"} |
 
   Scenario: A change that is refused announces nothing
     When the owner deletes a memory that doesn't exist

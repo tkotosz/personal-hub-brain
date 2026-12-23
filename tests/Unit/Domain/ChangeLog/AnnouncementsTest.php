@@ -61,7 +61,7 @@ final class AnnouncementsTest extends TestCase
         $row = TestRows::memory(TestRows::id(self::A), Mind::Claude, ['kind' => 'topic']);
 
         $announced = Announcements::of(self::action(), [RowChange::remove(Table::Memories, $row)], [
-            new MemoryNow(self::ref(Mind::Claude, self::A), null, [], []),
+            new MemoryNow(self::ref(Mind::Claude, self::A), null, [], [], []),
         ]);
 
         self::assertCount(1, $announced);
@@ -115,7 +115,7 @@ final class AnnouncementsTest extends TestCase
         $note = TestRows::note(TestRows::id('00000000-0000-7000-8000-000000000001'), self::ref(Mind::Claude, self::A));
 
         $announced = Announcements::of(self::action(), [RowChange::add(Table::Notes, $note)], [
-            new MemoryNow(self::ref(Mind::Claude, self::A), null, [], []),
+            new MemoryNow(self::ref(Mind::Claude, self::A), null, [], [], []),
         ]);
 
         self::assertSame([], $announced);
@@ -147,7 +147,7 @@ final class AnnouncementsTest extends TestCase
             throw new LogicException("{$memory->field} {$memory->problem}");
         }
 
-        return new MemoryNow($memory->ref, $memory, [], []);
+        return new MemoryNow($memory->ref, $memory, [], [], []);
     }
 
     private static function ref(Mind $mind, string $id): MemoryRef

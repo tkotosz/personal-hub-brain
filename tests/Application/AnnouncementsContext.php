@@ -129,12 +129,12 @@ final class AnnouncementsContext implements Context
         $fields = [];
         foreach ($table->getHash() as $row) {
             $value = preg_replace_callback(
-                '/\{([^}]+)\}/',
+                '/\{([^}"]+)\}/',
                 fn (array $match): string => $this->subject(is_string($match[1]) ? $match[1] : ''),
                 $row['value'],
             );
             $fields[$row['field']] = match (true) {
-                str_starts_with($value, '[') => json_decode($value, true),
+                in_array($value[0] ?? '', ['[', '{'], true), $value === 'true' => json_decode($value, true),
                 preg_match('/^\d+$/', $value) === 1 => (int) $value,
                 default => str_replace('\n', "\n", $value),
             };

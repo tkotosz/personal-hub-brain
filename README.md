@@ -382,7 +382,12 @@ The agents' memories never do.
 - A document holds `type` (`memory`), `id`, `title` (cut to 300 characters), `text` (the notes'
   text, oldest first, cut to 20 000 characters), `link` (`/brain/memories/<id>`), `date` (when the
   memory happened, in UTC, when it has one) and `keywords` (its kind and its aliases).
-- A document leaves out the evidence, the properties and the references.
+- `described` (`true`) says its words describe something, so search finds it by meaning too: every
+  kind but activities and places, whose words are a name and numbers.
+- `about` (`{ service, id }`) names the hub record the memory refers to, when there is exactly one
+  that is not gone (`hub://activities/<id>`; attached files don't count): search then shows the
+  record once, with the memory's link beside it.
+- A document leaves out the evidence, the properties and every other reference.
 
 Reindex: the brain consumes `search.reindex.requested` (`{ reindexId, services }`). When the list
 is `null` or names `brain`, the worker sends a `brain.searchDocument.updated` for every owner
