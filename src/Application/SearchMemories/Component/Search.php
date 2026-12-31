@@ -133,7 +133,7 @@ final readonly class Search
         return match (true) {
             $mind === null => new InvalidValue(
                 'mind',
-                "\"{$query->mind}\" is not owner, claude, chatgpt, gemini or all",
+                "\"{$query->mind}\" is not owner, claude, chatgpt, gemini, muse or all",
             ),
             $query->reader->reaches($mind) => [$mind],
             default => new InvalidValue('mind', 'is another agent\'s own: yours and the owner\'s are open to you'),

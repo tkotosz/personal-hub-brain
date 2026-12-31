@@ -47,6 +47,7 @@ final class VotesContext implements Context
             'Claude' => Maker::Claude,
             'ChatGPT' => Maker::ChatGpt,
             'Gemini' => Maker::Gemini,
+            'Muse' => Maker::Muse,
             'an automation' => Maker::Automations,
             default => Maker::System,
         };

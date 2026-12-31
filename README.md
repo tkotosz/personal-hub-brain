@@ -1,6 +1,6 @@
 # brain
 
-The owner's memories, and those of the agents that work for the owner (Claude, ChatGPT, Gemini): a
+The owner's memories, and those of the agents that work for the owner (Claude, ChatGPT, Gemini, Muse): a
 [personal-hub](https://github.com/tkotosz/personal-hub)
 service built with the [Turnout](https://turnout.readthedocs.io/) framework. A memory has a kind
 (note, place, context, topic, activity, mail, person, contract, organization, coupon, bookmark), a
@@ -55,7 +55,7 @@ same operations as tools.
 ## The admin API
 
 The admin API is at `/graphql/admin`. A memory's id is its mind and its UUID: `owner/<uuid>` for
-the owner's memory, `claude/<uuid>`, `chatgpt/<uuid>` or `gemini/<uuid>` for an agent's. Notes,
+the owner's memory, `claude/<uuid>`, `chatgpt/<uuid>`, `gemini/<uuid>` or `muse/<uuid>` for an agent's. Notes,
 references, aliases and links have ids of the same form. The owner's mind holds the owner's life; an
 agent's holds what it knows from working with the owner.
 
@@ -140,7 +140,7 @@ recorded, to undo it by; null when nothing needed to change or it was refused) a
 
 Every change is one action of whoever asked, with a `reason` and a `context` (where it was
 made). Who asked comes from the `x-hub-client` header the gateways send, never from the input:
-`claude`, `chatgpt` and `gemini` are the agents', `automations` the automations service's;
+`claude`, `chatgpt`, `gemini` and `muse` are the agents', `automations` the automations service's;
 `admin-app`, any other value or no header is the owner's. The brain checks no tokens: it trusts the platform network, where only
 the gateways and the automations app call it. The action is in the change log and can be undone.
 
@@ -369,7 +369,7 @@ reference or alias is on, or either end of a link. A merge touches both memories
 - `brain.memory.created`, `brain.memory.changed`, `brain.memory.deleted`,
   `brain.memory.restored`, `brain.memory.merged`.
 - The data is `id`, `mind`, `kind`, `actionId` and `madeBy` (`owner`, an agent: `claude`,
-  `chatgpt`, `gemini`; `automations` or `system`: whoever made the change, so an automation can skip its own). A merged
+  `chatgpt`, `gemini`, `muse`; `automations` or `system`: whoever made the change, so an automation can skip its own). A merged
   memory's event also gives `intoId`, the memory it went into.
 
 Search documents: only the owner's memories, and only those, go to the search service.

@@ -16,6 +16,7 @@ enum BrainMind {
   CLAUDE
   CHATGPT
   GEMINI
+  MUSE
 }
 
 "What a memory is."
@@ -56,6 +57,7 @@ enum BrainMaker {
   CLAUDE
   CHATGPT
   GEMINI
+  MUSE
   AUTOMATIONS
   SYSTEM
 }
@@ -286,6 +288,8 @@ enum BrainSearchMind {
   CHATGPT
   "Gemini's mind."
   GEMINI
+  "Muse's mind."
+  MUSE
   "Every mind the caller reaches: an agent its own and the owner's, the owner all."
   ALL
   "The name of ALL while there were two minds."

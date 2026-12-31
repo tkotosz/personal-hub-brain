@@ -84,7 +84,7 @@ final readonly class ListPage
     {
         $mind = Mind::tryFrom($asked->mind);
         if ($mind === null) {
-            return new InvalidValue('mind', "\"{$asked->mind}\" is not owner, claude, chatgpt or gemini");
+            return new InvalidValue('mind', "\"{$asked->mind}\" is not owner, claude, chatgpt, gemini or muse");
         }
         if (!$asked->reader->reaches($mind)) {
             return new InvalidValue('mind', 'is another agent\'s own: yours and the owner\'s are open to you');

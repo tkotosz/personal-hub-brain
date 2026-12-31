@@ -19,6 +19,7 @@ final class CallerTest extends TestCase
         yield 'claude' => ['claude', 'CLAUDE'];
         yield 'chatgpt' => ['chatgpt', 'CHATGPT'];
         yield 'gemini' => ['gemini', 'GEMINI'];
+        yield 'muse' => ['muse', 'MUSE'];
         yield 'automations' => ['automations', 'AUTOMATIONS'];
         yield 'the admin app' => ['admin-app', 'OWNER'];
     }

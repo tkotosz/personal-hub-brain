@@ -78,7 +78,7 @@ use Webmozart\Assert\Assert;
 /** The steps of features/agents_minds.feature: what one agent does, and what it sees of another's mind. */
 final class AgentsMindsContext implements Context
 {
-    private const string WHO = '(Claude|ChatGPT|Gemini)';
+    private const string WHO = '(Claude|ChatGPT|Gemini|Muse)';
 
     /** @var array<string, string> the action that made a memory, by its title */
     private array $made = [];
@@ -158,7 +158,7 @@ final class AgentsMindsContext implements Context
         )));
     }
 
-    #[Then('/^there is a note called "([^"]+)" in (\w+\'s|the owner\'s) mind, made by (ChatGPT|Gemini)$/')]
+    #[Then('/^there is a note called "([^"]+)" in (\w+\'s|the owner\'s) mind, made by (ChatGPT|Gemini|Muse)$/')]
     public function thereIsANote(string $title, string $mind, string $agent): void
     {
         $memory = $this->kept->memory($title);
@@ -305,7 +305,7 @@ final class AgentsMindsContext implements Context
         Assert::same($view->memory->title, $title);
     }
 
-    #[Then('/^the core of (Claude|ChatGPT|Gemini|the owner) is: (.+)$/')]
+    #[Then('/^the core of (Claude|ChatGPT|Gemini|Muse|the owner) is: (.+)$/')]
     public function theCoreOf(string $who, string $titles): void
     {
         $core = $this->pipelines->run(ReadCore::class, new CoreToRead(self::by($who)->maker));

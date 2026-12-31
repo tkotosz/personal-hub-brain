@@ -14,4 +14,5 @@ enum Mind: string
     case Claude = 'claude';
     case ChatGpt = 'chatgpt';
     case Gemini = 'gemini';
+    case Muse = 'muse';
 }

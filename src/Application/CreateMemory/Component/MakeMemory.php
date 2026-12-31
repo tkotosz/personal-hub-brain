@@ -30,7 +30,7 @@ final readonly class MakeMemory
     {
         $mind = Mind::tryFrom($new->mind);
         if ($mind === null) {
-            return new InvalidValue('mind', "\"{$new->mind}\" is not a mind: owner, claude, chatgpt or gemini");
+            return new InvalidValue('mind', "\"{$new->mind}\" is not a mind: owner, claude, chatgpt, gemini or muse");
         }
         if (!$new->by->maker->reaches($mind)) {
             return new InvalidValue('mind', 'is another agent\'s own: yours and the owner\'s are open to you');

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Domain\Memory;
 
 /**
- * Whose hand made a memory, a link or a change: the owner's, an agent's (Claude's, ChatGPT's or
- * Gemini's, whatever program it works in), an automation's (a rule of the automations service
- * calling the brain) or the brain's own.
+ * Whose hand made a memory, a link or a change: the owner's, an agent's (Claude's, ChatGPT's,
+ * Gemini's or Muse's, whatever program it works in), an automation's (a rule of the automations
+ * service calling the brain) or the brain's own.
  *
  * An agent has a mind of its own. It reads and changes that one and the owner's; another agent's
  * is to it as if it did not exist. Everybody else reaches every mind.
@@ -18,6 +18,7 @@ enum Maker: string
     case Claude = 'claude';
     case ChatGpt = 'chatgpt';
     case Gemini = 'gemini';
+    case Muse = 'muse';
     case Automations = 'automations';
     case System = 'system';
 
@@ -34,6 +35,7 @@ enum Maker: string
             self::Claude => Mind::Claude,
             self::ChatGpt => Mind::ChatGpt,
             self::Gemini => Mind::Gemini,
+            self::Muse => Mind::Muse,
             self::Owner, self::Automations, self::System => null,
         };
     }
