@@ -4,7 +4,7 @@ Feature: Each agent its own mind
   I want each agent to have its own mind beside mine, closed to the others
 
   Rules:
-    - An agent (Claude, ChatGPT, Gemini) reads and changes its own mind and the owner's.
+    - An agent (Claude, ChatGPT, Gemini, Muse) reads and changes its own mind and the owner's.
     - Another agent's memory is to it as if there were none: it is not found by its id, in a search, by a link, by its address, in the core or in the list of actions, and nothing of it can be changed.
     - What an agent did to the owner's memories the others see and may take back, unless it says something of the agent's own mind.
     - When memories of the owner are merged, what another agent has linked to them moves along, and nothing is said of it.
@@ -31,6 +31,8 @@ Feature: Each agent its own mind
       | ChatGPT | the owner's |
       | Gemini  | Gemini's    |
       | Gemini  | the owner's |
+      | Muse    | Muse's      |
+      | Muse    | the owner's |
 
   Scenario: An agent makes nothing in another agent's mind
     When Gemini makes a note called "Learned today" in Claude's mind
@@ -139,6 +141,7 @@ Feature: Each agent its own mind
     Then the core of Claude is: The bike, Tea is at four
     And the core of ChatGPT is: Coffee is at three, The bike
     And the core of Gemini is: The bike
+    And the core of Muse is: The bike
     And the core of the owner is: Coffee is at three, The bike, Tea is at four
     And the owner can ask for the core of ChatGPT
     And Claude can't ask for the core of ChatGPT

@@ -101,7 +101,7 @@ Feature: List memories
 
   Scenario: What can't be listed is refused
     When the owner lists Santa's memories
-    Then it is refused because mind "santa" is not owner, claude, chatgpt or gemini
+    Then it is refused because mind "santa" is not owner, claude, chatgpt, gemini or muse
     When the owner lists all memories by color
     Then it is refused because order "color" is not latest or score
     When the owner lists the recipes

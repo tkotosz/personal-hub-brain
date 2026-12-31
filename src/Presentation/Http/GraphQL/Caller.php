@@ -9,7 +9,7 @@ use App\Domain\Memory\Maker;
 
 /**
  * Who asks: the client the gateways name in `x-hub-client`, never an argument of the request.
- * `claude`, `chatgpt` and `gemini` are the agents, `automations` the automations service; `admin-app`,
+ * `claude`, `chatgpt`, `gemini` and `muse` are the agents, `automations` the automations service; `admin-app`,
  * an unknown client or none is the owner (the owner, client unknown). The brain checks no tokens: it trusts
  * the platform network, where only the gateways and the automations app call admin subgraphs.
  */
@@ -28,6 +28,7 @@ final readonly class Caller
             'claude' => Maker::Claude,
             'chatgpt' => Maker::ChatGpt,
             'gemini' => Maker::Gemini,
+            'muse' => Maker::Muse,
             'automations' => Maker::Automations,
             default => Maker::Owner,
         };

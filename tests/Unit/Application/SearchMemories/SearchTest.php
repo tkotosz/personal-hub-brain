@@ -126,7 +126,7 @@ final class SearchTest extends TestCase
         ];
         yield 'no such mind' => [
             self::query(mind: 'mine'),
-            new InvalidValue('mind', '"mine" is not owner, claude, chatgpt, gemini or all'),
+            new InvalidValue('mind', '"mine" is not owner, claude, chatgpt, gemini, muse or all'),
         ];
         yield 'a start that is no moment' => [
             self::query(from: 'soon-ish moment'),

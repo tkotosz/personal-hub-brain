@@ -99,6 +99,33 @@ final class MemoryStoreTest extends TestCase
 
     /** @param Closure(): MemoryStore $make */
     #[DataProvider('stores')]
+    public function testEveryMindKeepsMemoriesWithAllTheyHaveByItsOwnMaker(Closure $make): void
+    {
+        $store = $make();
+        [$owners] = self::addMemory($store);
+        foreach (Mind::cases() as $mind) {
+            $by = ['made_by' => (Maker::agentOf($mind) ?? Maker::Owner)->value];
+            $memory = self::ref($store, $mind);
+            $row = TestRows::memory($memory->id, $mind, $by);
+            $note = TestRows::note($store->nextId(), $memory, $by);
+            $reference = TestRows::reference($store->nextId(), $memory, $by);
+            $alias = TestRows::alias($store->nextId(), $memory, $by);
+            $link = TestRows::link($store->nextId(), $memory, $owners, $by);
+
+            self::assertNull($store->record(self::action($store), [
+                RowChange::add(Table::Memories, $row),
+                RowChange::add(Table::Notes, $note),
+                RowChange::add(Table::References, $reference),
+                RowChange::add(Table::Aliases, $alias),
+                RowChange::add(Table::Links, $link),
+            ]), $mind->value);
+
+            self::assertSame($row, $store->memory($memory)?->toRow(), $mind->value);
+        }
+    }
+
+    /** @param Closure(): MemoryStore $make */
+    #[DataProvider('stores')]
     public function testAReferenceIsFoundInTheMindThatHoldsItAlone(Closure $make): void
     {
         $store = $make();

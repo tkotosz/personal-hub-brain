@@ -32,6 +32,7 @@ final class CountBrainMemoryOpeningMutationTest extends TestCase
         yield 'claude' => [['x-hub-client' => 'claude'], Maker::Claude];
         yield 'chatgpt' => [['x-hub-client' => 'chatgpt'], Maker::ChatGpt];
         yield 'gemini' => [['x-hub-client' => 'gemini'], Maker::Gemini];
+        yield 'muse' => [['x-hub-client' => 'muse'], Maker::Muse];
         yield 'the admin app' => [['x-hub-client' => 'admin-app'], Maker::Owner];
         yield 'none named' => [[], Maker::System];
     }
